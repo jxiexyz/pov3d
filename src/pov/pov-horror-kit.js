@@ -566,6 +566,19 @@ export function createPOVHorrorRig(phoneTextures, {
       leftArmPivot.rotation.set(0.06 - pump * 0.12, 0, 0);
       phoneGroup.position.set(0.11, 0.22, -0.54);
       phoneGroup.rotation.set(-0.18, 0.28, 0.16);
+    } else if (armMode === 'idle') {
+      // Default POV hands (matches the reference frame): phone cradled low-left, relaxed fist low-right.
+      const breathe = Math.sin(globalTime * 1.7) * 0.006;
+      rightArmPivot.visible = true;
+      heldStrapGroup.visible = false;
+      setRightHandPose('fist');
+      rightArmPivot.position.set(0.40, -0.80 + breathe, -0.02);
+      rightArmPivot.rotation.set(-0.46, 0.08, -0.14);
+      leftArmPivot.visible = true;
+      leftArmPivot.position.set(-0.45, -0.68 + breathe * 0.8, -0.08);
+      leftArmPivot.rotation.set(0.04, 0, 0);
+      phoneGroup.position.set(0.11, 0.22, -0.54);
+      phoneGroup.rotation.set(-0.16, 0.24, 0.14);
     } else if (armMode === 'front_stand') {
       rightArmPivot.visible = false;
       heldStrapGroup.visible = false;
@@ -597,6 +610,7 @@ export function createPOVHorrorRig(phoneTextures, {
     phoneGroup,
     screenMat,
     heldStrapRing: heldStrapGroup,
+    body: { chest, shirtV, tie },
     setPhoneAlert(isAlert) {
       screenMat.map = isAlert ? phoneTextures.alert : phoneTextures.blank;
     },

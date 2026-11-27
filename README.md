@@ -1,6 +1,17 @@
-# POV3D — 3D Cel-Shaded POV Fisheye Interactive Horror Video Kit
+# POV3D — 3D Cel-Shaded POV Fisheye Video Kit (any story genre)
 
 Deterministic **9:16 vertical** 3D cel-shaded First-Person POV Fisheye interactive horror & psychological thriller animation pipeline built with **Three.js (`MeshToonMaterial` + inverted-hull ink outlines)**, **WebGL barrel fisheye post-processing**, **Headless Chromium (Playwright)**, **24fps audio-driven lip-sync**, **44.1kHz stereo horror SFX**, and **FFmpeg**.
+
+## What's new: Universal POV engine (any genre / niche)
+
+**Rule #1 (style): every video is first-person POV** — the camera is the viewer's eyes (92° lens + slight convex fisheye `0.4`, eye-height camera, real 3D backgrounds). No third-person orbit shots. Everything else — genre, world, cast, and whether the POV hands/phone show up at all (hidden by default, `pov: '<mode>'` per beat) — is up to the story. Start from [`episodes/_template/episode.js`](./episodes/_template/episode.js).
+
+- **Real backgrounds, not flat colors** — procedural sky dome (gradient, sun/moon, stars, cel clouds, aurora, nebula; 17 presets), far parallax backdrops (skyline / mountains / hills / treeline / ocean), 19 dressed environments (bedroom, living room, classroom, school hallway, hospital corridor, office, café, convenience store, city street, rooftop, forest, park, beach, suburb, alley, elevator, castle hall, spaceship, studio), weather (rain, storm, snow, petals, fireflies, embers, ash, ...).
+- **Genre switch** — `genre: 'romance' | 'horror' | 'psychological_thriller' | 'crime_noir' | 'cyberpunk' | 'fantasy' | 'scifi' | 'comedy' | 'slice_of_life' | 'wholesome' | 'found_footage' | 'folklore_horror' | ...` (22 + aliases) restyles sky, lighting, fog, grade, camera shake, weather and caption style.
+- **Smoother animation** — Catmull-Rom camera rails with 20 easings, fBm handheld drift, walking bob, damped shake impulses, whip/fade/flash transitions; articulated characters with real walk/run/sneak cycles, breathing, auto-blink, eye look-at, 17 emotions, 20 gestures, text-aware lip-sync (or audio lip-sync).
+- **Cinematic post** — MSAA supersampling, bloom, white balance, lift/gain, contrast/saturation, vignette, film grain, chromatic aberration, VHS, letterbox, fade/flash, convex fisheye.
+- **More overlay** — caption styles (`clean`, `pop`, `bold`, `boxed`, `typewriter`, `horror`), speaker tags, title cards, REC / CCTV HUD.
+- **Benchmark:** `bash make.sh genre-showcase stills` (14 genres × 14 environments, all POV). Legacy `dont-smile-back` still renders bit-identically.
 
 ## Key Features
 
@@ -46,6 +57,11 @@ pov3d/
 │   └── extract-lipsync.py            # 24fps waveform lip-sync extractor & multi-voice mixer
 ├── src/
 │   ├── index.js
+│   ├── core/{noise,timeline}.js      # deterministic noise, easings, splines, paths
+│   ├── world/{sky,backdrop,environments,props,textures,weather,moods}.js
+│   ├── characters/toon-character.js  # articulated cast (walk, gestures, emotions, lip-sync)
+│   ├── post/post-pipeline.js         # bloom + grade + grain + fisheye
+│   ├── stages/universal-stage.js     # data-driven stage for any genre
 │   ├── pov/pov-horror-kit.js         # Reusable iPhone Dynamic Island + sculpted 3D POV hands
 │   ├── stages/dont-smile-back-stage.js
 │   ├── stages/registry.js

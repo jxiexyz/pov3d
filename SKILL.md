@@ -1,7 +1,9 @@
 ---
 name: pov-horror-3d-video
 description: >-
-  Create viral 9:16 3D Cel-Shaded POV Fisheye Interactive Horror & Psychological Thriller
+  Create viral 9:16 3D Cel-Shaded POV Fisheye short videos in ANY story genre (horror, thriller,
+  romance, comedy, fantasy, sci-fi, slice of life, motivational, crime noir, cyberpunk, found footage...)
+  via the Universal Stage. Original horror recipe: Interactive Horror & Psychological Thriller
   short videos ("Don't..." / "What Would You Do?" A vs B Choice) using Three.js MeshToonMaterial,
   WebGL barrel fisheye post-processing, sculpted 3D POV hands & iPhone Pro with Dynamic Island,
   3-voice ElevenLabs dialogue with 24fps audio-driven lip-sync, cinema-grade stereo horror SFX,
@@ -67,3 +69,56 @@ description: >-
      2. `stills/motion-check.png` (START/MID/END proving real lip-sync mouth movement, infection transformation, door animation, and smooth pans)
      3. Close-up full-res frames of the **iPhone Dynamic Island**, **POV strap/idle hand**, **Stranger/Guard waving hand**, and **Climax "Grab my hand!"** confirming ZERO hand clipping, ZERO twisted wrists, ZERO black bevel cracks, and ZERO zombie pop-in bugs!
    - Only after ALL 3 QA checks pass: run detached full MP4 render (`make.sh <slug> full`), remux with the sidechain-ducked stereo pro audio (`-c:v copy`), pull locally, verify with `ffprobe`, `volumedetect`, `blackdetect`, and a 12-tile MP4 filmstrip, and stage to `/root/video-outbox/<job-id>/` with `madeForKids: false`.
+
+
+---
+
+## Universal POV Engine (ANY genre / niche) — READ THIS FIRST
+
+> **HOUSE STYLE (locked): FIRST-PERSON POV camera with a STRONG convex (fisheye) lens + anime ink** —
+> camera = viewer's eyes at eye height (1.55 m standing, 1.2 m seated), `fov: 128` + `post.fisheye: 1.4` (edges bend hard, center keeps normal scale),
+> `post.ink: { width: 2.2 }` draws uniform screen-space outlines over the toon shading (half-flat anime look; `post.ink: false` to disable),
+> 2× supersampling by default so the magnified center stays sharp,
+> camera moves only like a head turn, walk, or handheld drift (no third-person orbits / over-the-shoulder), and backgrounds are always a 3D world.
+>
+> **STORY (free):** genre, env, sky, weather, cast, blocking, captions, HUDs, transitions — all chosen per story.
+> **First-person hands are OPTIONAL and hidden by default** (`defaultPov: 'none'`). Turn them on only in beats that need them:
+> `pov: 'idle' | 'phone_closeup' | 'reach_hand' | 'hold_strap' | 'flashlight' | 'sprint_run' | 'front_stand'`, and back off with `pov: 'none'`.
+> **When hands are on, the framing is locked to the reference shot:** long sleeves running into the bottom corners, phone hand low-left,
+> and the viewer's own chest (jacket + white shirt V + tie) at the bottom center. `pov.outfit: 'casual'` swaps the tie for a collar;
+> `pov.body: false` / beat `povBody: false` hides the chest.
+> Set `defaultPov: 'idle'` if a story wants hands in every shot, or `pov: false` to drop the rig entirely.
+> Characters may look into the lens (`look: 'camera'`) or anywhere else the scene calls for.
+>
+> **Start from `episodes/_template/episode.js`** (copy the folder, rename, write beats).
+
+### Pipeline
+`episodes/<slug>/episode.js` with `stageId: 'universal'` -> `bash make.sh <slug> stills` (QA) -> `bash make.sh <slug> full`.
+Bespoke stages (e.g. `dont-smile-back`) still work and render bit-identically.
+
+### Schema (see `episodes/genre-showcase/episode.js` for a full working example)
+```js
+export default {
+  id, stageId: 'universal', duration, genre: 'romance',        // genre switch (see GENRE_NAMES)
+  fov: 92, post: { fisheye: 0.4 },                              // POV lens (defaults shown)
+  world: { env: 'rooftop', sky: 'sunset', weather: 'petals', fog: [30, 140] },   // optional overrides
+  pov: { sleeveColor, skinColor, phone: {...iPhone screen copy} },
+  cast: [{ id, name, look: { body, hair, hairColor, skin, top, outfit, bottom, shoes, accessory, eyeStyle, eyeColor }, pos:[x,z], facing }],
+  beats: [{
+    id, start, end, genre?, world?: { env, sky, weather, doors:{ elevator:{from,to,start,end} } },
+    cam: { from:{pos,look,fov,roll}, to:{...}, keys:[{t|at,pos,look,fov,roll,ease}], follow, orbit(avoid), walk:'walk'|'run', shake, handheld },
+    pov: 'none',                                                 // hands optional: 'none' (default) or a mode, per beat
+    actors: { id: { pos, path:[[x,z],...], walk:'walk|run|sneak', facing:'camera'|deg|actorId, look:'camera'|'actor'|[x,y,z],
+                    gesture, emotion, pose:'stand|sit|crouch|lie', hold:'phone|umbrella|flashlight|sword|cup|book|candle|bag', anim, visible } },
+    captions: [{ start, end, who, text:'Use *keyword* highlights' }],
+    light: { flicker:[{at,dur}], blackout:[[u0,u1]], lightning:[t], unstable }, fx: { blinkAt, wakeUp, fadeIn, fadeOut, flash:[...] },
+    transition: 'fade'|'flash'|'whip', titleCard: { text, sub, style }, hud: 'rec'|'cctv', choiceUI: {...}
+  }],
+  audio: { ... }                                                 // same SFX preset system as before
+}
+```
+- **Genres:** `storytime, horror, psychological_thriller, mystery, crime_noir, found_footage, folklore_horror, survival, romance, comedy, slice_of_life, wholesome, drama, sad, action, scifi, cyberpunk, fantasy, fairytale, adventure, motivational, kids_cartoon, historical, facts_explainer`.
+- **Environments:** `bedroom, living_room, classroom, school_hallway, hospital_corridor, office, cafe, convenience_store, city_street, rooftop, forest, park, beach, suburb, alley, elevator, castle_hall, spaceship, studio`.
+- **Gestures:** `idle, wave, point, point_up, cross_arms, hips, think, shrug, cheer, reach, reach_both, phone, phone_call, scared, facepalm, talk, clap, hold, stop, arms_up, bow_hands, dance, flashlight`. **Emotions:** `neutral, happy, laugh, sad, cry, angry, scared, surprised, smirk, love, sleepy, worried, determined, disgusted, creepy, blank, possessed`.
+- **Backgrounds are never flat colors:** every env has a real sky dome + parallax backdrop; pick `world.sky` from `SKY_PRESETS` to change time of day.
+- **QA gate (unchanged):** run stills, inspect `stills/contact-sheet.png` + `stills/motion-check.png`, confirm `DETERMINISM OK`, check POV hands (only where used) have no clipping, readable captions, then run `full`.

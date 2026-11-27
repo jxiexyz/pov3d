@@ -3,11 +3,13 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Deterministic 9:16 3D Cel-Shaded POV Fisheye Interactive Horror & Psychological Thriller Video Kit (Three.js + WebGL Fisheye Shader + Sculpted POV Hands & iPhone Dynamic Island + 24fps Audio Lip-Sync + Stereo Horror SFX + FFmpeg).",
+  "description": "Deterministic 9:16 3D Cel-Shaded POV Fisheye Video Kit for ANY story genre (horror, thriller, romance, comedy, fantasy, sci-fi, slice of life, ...) (Three.js + WebGL Fisheye Shader + Sculpted POV Hands & iPhone Dynamic Island + 24fps Audio Lip-Sync + Stereo Horror SFX + FFmpeg).",
   "scripts": {
     "dev": "vite --port=5176 --host=0.0.0.0",
     "stills": "bash make.sh dont-smile-back stills 1478 24 720x1280",
-    "render": "bash make.sh dont-smile-back full 1478 24 720x1280"
+    "render": "bash make.sh dont-smile-back full 1478 24 720x1280",
+    "showcase": "bash make.sh genre-showcase stills",
+    "showcase:render": "bash make.sh genre-showcase full"
   },
   "dependencies": {
     "express": "^4.21.2",
