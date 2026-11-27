@@ -6,19 +6,25 @@ import { createSkyDome, SKY_PRESETS } from '../world/sky.js';
 import { buildEnvironment, ENV_DEFAULT_SKY, ENV_LOCKED_SKY } from '../world/environments.js';
 import { createWeather } from '../world/weather.js';
 import { resolveMood } from '../world/moods.js';
+import { TEX } from '../world/textures.js';
 import { createToonCharacter, isTransientGesture } from '../characters/toon-character.js';
-import { createIPhoneScreenTextures, createPOVHorrorRig, createSculptedHand3D } from '../pov/pov-horror-kit.js';
+import {
+  POV_INK,
+  createIPhoneScreenTextures,
+} from '../pov/pov-horror-kit.js';
+import { createLigneClairePOVRig } from '../pov/pov-rig.js';
 import { outlinedMesh, toonMat } from '../utils/toon-materials.js';
 
 /**
- * UNIVERSAL DATA-DRIVEN STAGE — one stage for every genre / niche.
+ * UNIVERSAL LIGNE CLAIRE + CONVEX FISHEYE POV STAGE
  *
- * Everything is declared in `episode.js` (see SKILL.md "Universal Episode Schema"):
- *   genre, world { env, sky, weather }, cast [...], beats [{ cam, actors, world, light, fx, pov, captions }]
- *
- * Determinism: every frame is a pure function of (episode, frameIndex). Beat-to-beat
- * continuity (actor positions, gestures, camera) is resolved ONCE at construction by
- * walking the beat list, so random seeking renders bit-identical frames.
+ *  - Mandatory convex barrel fisheye (`fisheye: 1.38`, `fov: 124`)
+ *  - Screen-space Ligne Claire India-ink outlines evaluated in output screen pixels
+ *    (uniform Rotring pen weight from center to extreme fisheye periphery!)
+ *  - Clean 2-step Franco-Belgian gouache shading (zero muddy polygon shadow-map streaks)
+ *  - Dual-hand Ligne Claire POV exploration rig (`pov: 'flashlight'` or `'explore'`):
+ *    left wrist with analog wristwatch + spread 5-finger comic hand, right hand gripping
+ *    stepped comic flashlight casting a warm golden comic beam!
  */
 
 const DEG = Math.PI / 180;
@@ -34,30 +40,27 @@ function wrapPi(a) {
 
 const toV3 = (p, y = 0) => (p.length === 2 ? [p[0], y, p[1]] : p.slice());
 
-/** 'none' | 'off' | 'hide' | false → 'hide_all'; anything else is passed through. */
 function normPovMode(m) {
   if (m === false || m == null || m === 'none' || m === 'off' || m === 'hide' || m === 'hidden') return 'hide_all';
+  if (m === 'explore') return 'flashlight';
   return m;
 }
 
-/** Outlined tapered cylinder from point a (radius ra) to point b (radius rb). */
-function limbBetween(a, b, ra, rb, mat) {
+function limbBetween(a, b, ra, rb, mat, inkGroup = null) {
   const va = new THREE.Vector3(...a);
   const vb = new THREE.Vector3(...b);
   const dir = vb.clone().sub(va);
   const len = dir.length();
-  const mesh = outlinedMesh(new THREE.CylinderGeometry(ra, rb, len, 14), mat, { outline: 0.01, outlineColor: 0x111318 });
+  const mesh = outlinedMesh(
+    new THREE.CylinderGeometry(ra, rb, len, 16),
+    mat,
+    { outline: 0.01, outlineColor: POV_INK, inkGroup }
+  );
   mesh.position.copy(va).add(vb).multiplyScalar(0.5);
-  // Cylinder axis is +Y with the top (radius ra) at +Y → point +Y from b toward a
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), va.clone().sub(vb).normalize());
   return mesh;
 }
 
-/**
- * Starting heading from a cast definition. `facing` may be degrees, a [x,z]/[x,y,z] target,
- * or a string ('camera' / actor id). Strings start facing +Z (toward a camera placed in front);
- * beats resolve them exactly via their own `facing`.
- */
 function initialHeading(def) {
   const f = def.facing;
   if (typeof f === 'number') return f * DEG;
@@ -78,35 +81,32 @@ export class UniversalStage {
     this.beats = episode.beats || [];
     this.world = episode.world || {};
     this.duration = Number(episode.duration || 30);
-    // POV is the house style: the camera is the viewer's eyes, wide lens + strong convex (fisheye) bend
-    // like the anime-POV reference. fisheye 1.4 magnifies the center ~3.4x, so the render FOV is widened
-    // to 128° to keep the same subject size in the middle while the edges curve hard.
-    this.baseFov = episode.fov ?? 128;
-    this.fisheye = episode.post?.fisheye ?? 1.4;
-    // Anime ink: uniform screen-space outlines (on top of the toon shading). post.ink: false to disable.
+
+    // Mandatory POV convex fisheye + crisp Ligne Claire ink outlines
+    this.baseFov = episode.fov ?? 124;
+    const rawFish = episode.post?.fisheye ?? 1.38;
+    this.fisheye = Math.max(0.35, rawFish);
+
     const inkCfg = episode.post?.ink;
-    this.ink = inkCfg === false ? null : { width: 2.2, strength: 1, color: 0x14161c, ...(typeof inkCfg === 'object' ? inkCfg : {}) };
-    // First-person hands are OPT-IN per story: hidden unless the episode/beat asks for a mode
-    // ('idle', 'phone_closeup', 'reach_hand', 'hold_strap', 'flashlight', 'sprint_run', 'front_stand').
+    this.ink = inkCfg === false
+      ? null
+      : { width: 2.35, strength: 1, color: 0x16151d, ...(typeof inkCfg === 'object' ? inkCfg : {}) };
+
     this.defaultPov = episode.pov === false ? 'hide_all' : normPovMode(episode.defaultPov || 'none');
 
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // Pure Ligne Claire gouache shading: disable noisy PCF shadow-map streaks
+    renderer.shadowMap.enabled = false;
     scene.background = new THREE.Color(0x000000);
 
     // ── Sky ───────────────────────────────────────────────
-    this.sky = createSkyDome(150);
+    this.sky = createSkyDome(180);
     scene.add(this.sky.mesh);
 
     // ── Lights ────────────────────────────────────────────
-    this.hemi = new THREE.HemisphereLight(0xffffff, 0x666666, 1);
-    this.key = new THREE.DirectionalLight(0xffffff, 1.5);
-    this.key.castShadow = true;
-    this.key.shadow.mapSize.set(2048, 2048);
-    this.key.shadow.bias = -0.0006;
-    this.key.shadow.normalBias = 0.02;
-    this.key.shadow.radius = 3;
-    this.rim = new THREE.DirectionalLight(0x99ccff, 0.5);
+    this.hemi = new THREE.HemisphereLight(0xffffff, 0x8b95a5, 1.45);
+    this.key = new THREE.DirectionalLight(0xfff8eb, 1.15);
+    this.key.castShadow = false;
+    this.rim = new THREE.DirectionalLight(0xbae6fd, 0.35);
     scene.add(this.hemi, this.key, this.key.target, this.rim);
 
     // ── Per-beat context (env, sky, mood, weather) ────────
@@ -129,35 +129,37 @@ export class UniversalStage {
     }
     this._resolveActorTimeline();
 
-    // ── POV rig (first-person hands + phone) ─────────────
+    // ── POV rig (Anatomical Ligne Claire first-person hands, watch, phone & flashlight) ──
     this.pov = null;
     if (episode.pov !== false) {
       const pcfg = !episode.pov || episode.pov === true ? {} : episode.pov;
       const phoneTex = createIPhoneScreenTextures(pcfg.phone || {});
-      this.pov = createPOVHorrorRig(phoneTex, {
-        suitColor: pcfg.sleeveColor ?? 0x2d3748,
-        cuffColor: pcfg.cuffColor ?? 0xf1f5f9,
-        tieColor: pcfg.tieColor ?? 0x991b1b,
-        skinColor: pcfg.skinColor ?? 0xeec299,
+      const sleeveHex = pcfg.sleeveColor ?? 0x3b4054;
+      const skinHex = pcfg.skinColor ?? 0xf7c598;
+      this.pov = createLigneClairePOVRig(phoneTex, {
+        sleeveColor: sleeveHex,
+        cuffColor: pcfg.cuffColor ?? 0x2f3446,
+        skinColor: skinHex,
+        watch: pcfg.watch !== false,
       });
-      this._buildFlashlight();
-      camera.add(this.pov.rig);
-      // Replace the legacy box chest with a rounded anime torso (jacket + shirt V + tie),
-      // visible at the bottom of frame only while POV hands are on (like the reference shot).
-      for (const m of Object.values(this.pov.body || {})) m.visible = false;
-      this.povBody = pcfg.body === false ? null : this._buildPovBody(pcfg);
+      this.pov.attach(camera, scene);
+
+      this.povBody = pcfg.body === true ? this._buildPovBody(pcfg) : null;
       if (this.povBody) this.pov.rig.add(this.povBody);
-      // Long sleeves so both arms run continuously into the frame corners (no floating forearms)
-      const sleeveMat = toonMat(pcfg.sleeveColor ?? 0x2d3748, { steps: 2 });
-      this.pov.rightArmPivot.add(limbBetween([0.045, 0.11, -0.15], [0.12, -0.34, 0.12], 0.068, 0.085, sleeveMat));
-      this.pov.phoneGroup.children.find((c) => c.isGroup)?.add(limbBetween([-0.316, -0.455, 0.028], [-0.46, -0.8, 0.3], 0.062, 0.08, sleeveMat));
     }
     scene.add(camera);
 
+    // Suppress legacy inverted-hull meshes when screen-space Ligne Claire ink is active
+    this._invertedHulls = [];
+    scene.traverse((o) => {
+      if (o.userData?.isInvertedHull) {
+        this._invertedHulls.push(o);
+        if (this.ink) o.visible = false;
+      }
+    });
+
     this._resolveCameraTimeline();
   }
-
-  /* ───────────────────────────── CONTEXT ───────────────────────────── */
 
   _resolveBeatContext(b) {
     const bw = b.world || {};
@@ -189,10 +191,7 @@ export class UniversalStage {
     this.envs.set(ctx.envKey, env);
   }
 
-  /* ───────────────────────────── ACTORS ───────────────────────────── */
-
   _resolveActorTimeline() {
-    // For each actor: per-beat { start, end, path, u0, u1, ... } computed sequentially.
     this.actorTrack = new Map();
     for (const [id, { def }] of this.actors) {
       let st = {
@@ -201,7 +200,7 @@ export class UniversalStage {
         gesture: def.gesture || 'idle',
         emotion: def.emotion || 'neutral',
         pose: def.pose || 'stand',
-        look: def.look === undefined ? null : def.look,
+        look: def.look === undefined || typeof def.look === 'object' && !Array.isArray(def.look) ? null : def.look,
         visible: def.visible ?? true,
         hold: def.hold || null,
         skin: def.skin ?? null,
@@ -245,7 +244,6 @@ export class UniversalStage {
           skin: d.skin !== undefined ? d.skin : start.skin,
           lean: d.lean ?? start.lean,
         };
-        // Numeric final facing can be resolved statically for continuity
         if (typeof d.facing === 'number') next.heading = d.facing * DEG;
         else if (Array.isArray(d.facing)) next.heading = Math.atan2(d.facing[0] - endPos[0], (d.facing[2] ?? d.facing[1]) - endPos[2]);
         if (isTransientGesture(next.gesture)) next.gesture = 'idle';
@@ -257,7 +255,6 @@ export class UniversalStage {
     }
   }
 
-  /** Pure evaluation of an actor at beat i / local time lt (no scene access). */
   _evalActor(id, i, lt, { skipFacing = false } = {}) {
     const seg = this.actorTrack.get(id)[i];
     const { start, d, dur } = seg;
@@ -266,7 +263,7 @@ export class UniversalStage {
     let heading = start.heading;
     let walkAmt = 0;
     let phase = 0;
-    let style = seg.style;
+    const style = seg.style;
     if (seg.path) {
       const span = Math.max(1e-4, seg.u1 - seg.u0);
       const mu = clamp01((u - seg.u0) / span);
@@ -276,18 +273,15 @@ export class UniversalStage {
       if (mu <= 0) heading = start.heading;
       else if (mu >= 1) heading = seg.endHeading;
       else {
-        // Turn into the walking direction over ~0.35 s, then follow the path
         const turnFrac = Math.min(0.3, 0.35 / (dur * span));
         heading = lerpAngle(start.heading, s.heading, smoothRange(0, turnFrac, mu));
       }
       walkAmt = mu > 0 && mu < 1 ? Math.min(1, Math.sin(Math.PI * mu) * 2.2) : 0;
       phase = (dist / (STRIDE[style] || 0.6)) * Math.PI;
     }
-    // Final facing turn after arrival (or at beat start when standing still)
     const arriveT = seg.path ? seg.u1 * dur : 0;
     if (!skipFacing && seg.finalFacing != null && lt >= arriveT) {
       const target = this._facingAngle(seg.finalFacing, pos, i, lt);
-      // Teleported (pos given, no path) actors snap straight to their facing — no spin-in
       const snap = d.pos && !seg.path && d.turnTime == null;
       if (target != null) heading = snap ? target : lerpAngle(heading, target, smoothRange(arriveT, arriveT + (d.turnTime ?? 0.45), lt));
     }
@@ -345,12 +339,10 @@ export class UniversalStage {
     const p = this._evalActorPosOnly(id, i, lt);
     const seg = this.actorTrack.get(id)[i];
     const pose = seg.d.pose ?? seg.start.pose;
-    const sc = (a.def.scale ?? 1) * ({ kid: 0.72, teen: 0.93, tall: 1.08, chubby: 0.98, elder: 0.95 }[a.def.look?.body] ?? 1);
+    const sc = (a.def.scale ?? 1) * ({ kid: 0.74, teen: 0.94, tall: 1.08, chubby: 0.98, elder: 0.95 }[a.def.look?.body] ?? 1);
     const h = pose === 'sit' ? 1.15 : pose === 'crouch' ? 0.95 : pose === 'lie' ? 0.3 : 1.62;
     return [p[0], (p[1] || 0) + h * sc, p[2]];
   }
-
-  /* ───────────────────────────── CAMERA ───────────────────────────── */
 
   _resolveTarget(spec, i, lt, fallback) {
     if (spec == null) return fallback;
@@ -415,7 +407,6 @@ export class UniversalStage {
       const envChanged = i > 0 && this.beatCtx[i - 1].envKey !== ctx.envKey;
       const base = envChanged && !n.keys.length ? { pos: env.cam.pos, look: env.cam.look, fov: this.baseFov, roll: 0 } : prevEnd;
       const keys = n.keys.length ? n.keys : [{ t: 0 }];
-      // Fill missing fields from the previous key / previous beat end
       let last = { ...base };
       if (envChanged && keys[0].pos == null) last = { pos: env.cam.pos, look: env.cam.look, fov: this.baseFov, roll: 0 };
       const filled = keys.map((k) => {
@@ -433,7 +424,6 @@ export class UniversalStage {
       });
       if (filled[0].t > 0) filled.unshift({ ...filled[0], t: 0 });
       this.camTrack.push({ ...n, keys: filled });
-      // Resolve the static end (string targets resolved at beat end time)
       const endLt = b.end - b.start;
       const lastK = filled[filled.length - 1];
       prevEnd = {
@@ -457,7 +447,6 @@ export class UniversalStage {
     return { pos, look };
   }
 
-  /** Camera rail position before handheld / shake. */
   _camBase(i, lt) {
     const b = this.beats[i];
     const tr = this.camTrack[i];
@@ -483,7 +472,6 @@ export class UniversalStage {
       pos = [c[0] + Math.sin(a) * r, (o.height ?? c[1] + 0.3), c[2] + Math.cos(a) * r];
       look = c;
     }
-    // Optional blend from previous beat end (soft cut)
     if (tr.blendIn && i > 0 && lt < tr.blendIn) {
       const prevB = this.beats[i - 1];
       const p = this._camBase(i - 1, prevB.end - prevB.start);
@@ -494,79 +482,18 @@ export class UniversalStage {
     return { pos, look, fov, roll };
   }
 
-  /* ───────────────────────────── POV ───────────────────────────── */
+  /* ───────────── LIGNE CLAIRE DUAL-HAND FLASHLIGHT + WATCH RIG ───────────── */
 
   _buildPovBody(pcfg) {
     const g = new THREE.Group();
-    const casual = pcfg.outfit === 'casual';
-    const jacketCol = pcfg.sleeveColor ?? 0x2d3748;
-    const shirtCol = pcfg.shirtColor ?? (casual ? jacketCol : 0xf1f5f9);
-    const ink = { outline: 0.012, outlineColor: 0x111318 };
-    // Torso tilted so its front faces up toward the eye (looking down at your own chest).
-    const torso = new THREE.Group();
-    torso.position.set(0, -0.57, -0.3);
+    const jacketCol = pcfg.sleeveColor ?? 0x3b4054;
+    const torso = outlinedMesh(new THREE.SphereGeometry(1, 24, 16), toonMat(jacketCol, { steps: 2 }), { outline: 0.01, outlineColor: POV_INK, inkGroup: 'pov_torso' });
+    torso.position.set(0, -0.62, -0.32);
     torso.rotation.x = 1.2;
+    torso.scale.set(0.32, 0.24, 0.14);
     g.add(torso);
-    const jacket = outlinedMesh(new THREE.SphereGeometry(1, 28, 18), toonMat(jacketCol, { steps: 2 }), ink);
-    jacket.scale.set(0.34, 0.26, 0.16);
-    torso.add(jacket);
-    // Shirt V + tie on the jacket front; collar (wide end) sits nearest the viewer
-    const front = new THREE.Group();
-    front.position.set(0, 0.04, -0.168);
-    front.rotation.y = Math.PI;
-    front.scale.setScalar(1.4);
-    torso.add(front);
-    if (!casual) {
-      const v = new THREE.Shape();
-      v.moveTo(-0.075, 0.06); v.lineTo(0.075, 0.06); v.lineTo(0, -0.12); v.closePath();
-      const shirt = outlinedMesh(new THREE.ExtrudeGeometry(v, { depth: 0.006, bevelEnabled: false }), toonMat(shirtCol, { steps: 2 }), { outline: 0.004, outlineColor: 0x111318 });
-      front.add(shirt);
-      const tShape = new THREE.Shape();
-      tShape.moveTo(-0.014, 0.055); tShape.lineTo(0.014, 0.055); tShape.lineTo(0.022, -0.06); tShape.lineTo(0, -0.085); tShape.lineTo(-0.022, -0.06); tShape.closePath();
-      const tie = outlinedMesh(new THREE.ExtrudeGeometry(tShape, { depth: 0.006, bevelEnabled: false }), toonMat(pcfg.tieColor ?? 0x991b1b, { steps: 2 }), { outline: 0.003, outlineColor: 0x111318 });
-      tie.position.z = 0.007;
-      front.add(tie);
-    } else {
-      const collar = outlinedMesh(new THREE.TorusGeometry(0.07, 0.014, 8, 20, Math.PI), toonMat(shirtCol, { steps: 2 }), { outline: 0.004, outlineColor: 0x111318 });
-      collar.rotation.z = Math.PI;
-      collar.position.y = 0.05;
-      front.add(collar);
-    }
     g.visible = false;
     return g;
-  }
-
-  _buildFlashlight() {
-    const g = new THREE.Group();
-    const body = outlinedMesh(new THREE.CylinderGeometry(0.028, 0.026, 0.24, 12), toonMat(0x27272a), { outline: 0.006, outlineColor: 0x111318 });
-    body.rotation.x = Math.PI / 2;
-    g.add(body);
-    const head = outlinedMesh(new THREE.CylinderGeometry(0.042, 0.03, 0.06, 14), toonMat(0x3f3f46), { outline: 0.006, outlineColor: 0x111318 });
-    head.rotation.x = Math.PI / 2;
-    head.position.z = -0.15;
-    g.add(head);
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.036, 14), new THREE.MeshBasicMaterial({ color: 0xfffbe6, toneMapped: false }));
-    lens.position.z = -0.181;
-    lens.rotation.y = Math.PI;
-    g.add(lens);
-    const fist = createSculptedHand3D(toonMat(this.ep.pov?.skinColor ?? 0xeec299, { steps: 2 }), 'fist', 1.15);
-    fist.rotation.set(Math.PI / 2, 0, Math.PI / 2);
-    fist.position.set(0.0, -0.01, 0.02);
-    g.add(fist);
-    const sleeve = outlinedMesh(new THREE.CylinderGeometry(0.05, 0.065, 0.42, 12), toonMat(this.ep.pov?.sleeveColor ?? 0x2d3748, { steps: 2 }), { outline: 0.009, outlineColor: 0x111318 });
-    sleeve.rotation.x = Math.PI / 2 - 0.25;
-    sleeve.position.set(0.03, -0.06, 0.25);
-    g.add(sleeve);
-    g.position.set(0.09, -0.21, -0.42);
-    g.visible = false;
-    this.camera.add(g);
-    this.flashlight = g;
-    const spot = new THREE.SpotLight(0xfff1cc, 9, 16, 0.38, 0.55, 1.2);
-    spot.position.set(0.09, -0.18, -0.6);
-    spot.target.position.set(0.05, -0.15, -6);
-    spot.castShadow = false;
-    this.camera.add(spot, spot.target);
-    this.flashSpot = spot;
   }
 
   _beatPovMode(b) {
@@ -579,62 +506,40 @@ export class UniversalStage {
     const b = this.beats[i];
     const mode = this._beatPovMode(b);
     if (this.povBody) {
-      this.povBody.visible = mode !== 'hide_all' && b.povBody !== false;
+      this.povBody.visible = mode !== 'hide_all' && mode !== 'flashlight' && b.povBody !== false;
       this.povBody.position.y = Math.sin(globalTime * 1.7) * 0.004;
     }
     const dur = Math.max(0.05, b.end - b.start);
     const u = clamp01(lt / dur);
-    const flash = mode === 'flashlight';
-    this.flashlight.visible = flash;
-    this.flashSpot.intensity = flash ? (b.flashlightIntensity ?? 9) * (this._flickerGate ?? 1) : 0;
-    if (flash) {
-      const sway = fbm1(globalTime * 0.9, 41) * 0.02;
-      this.flashlight.position.set(0.09 + sway, -0.21 + fbm1(globalTime * 1.1, 43) * 0.012, -0.42);
-      this.flashlight.rotation.set(0.04 + fbm1(globalTime * 0.7, 45) * 0.03, -0.12 + sway, 0);
-      this.pov.applyArmMode('hide_all', u, lt, globalTime, {});
-      return;
-    }
-    const opts = { phoneAlert: Boolean(b.phoneAlert), phoneAlreadyUp: Boolean(b.phoneAlreadyUp), showStrap: b.showStrap ?? (mode === 'hold_strap') };
-    const prev = i > 0 ? this._beatPovMode(this.beats[i - 1]) : mode;
-    const blendT = b.povBlend ?? 0.35;
-    if (prev !== mode && lt < blendT && prev !== 'hide_all' && mode !== 'hide_all' && prev !== 'flashlight') {
-      this.pov.applyArmMode(prev, 1, dur, globalTime, opts);
-      const snap = [this.pov.leftArmPivot, this.pov.rightArmPivot, this.pov.phoneGroup].map((o) => ({ p: o.position.clone(), r: o.rotation.clone() }));
-      this.pov.applyArmMode(mode, u, lt, globalTime, opts);
-      const k = EASE.inOutCubic(lt / blendT);
-      [this.pov.leftArmPivot, this.pov.rightArmPivot, this.pov.phoneGroup].forEach((o, idx) => {
-        o.position.lerpVectors(snap[idx].p, o.position, k);
-        o.rotation.set(lerp(snap[idx].r.x, o.rotation.x, k), lerp(snap[idx].r.y, o.rotation.y, k), lerp(snap[idx].r.z, o.rotation.z, k));
-      });
-    } else {
-      this.pov.applyArmMode(mode, u, lt, globalTime, opts);
-    }
-    // Anime-POV framing (reference shot): with the strong fisheye the periphery is squeezed,
-    // so pull the phone hand inward/up and bring the strap arm toward center.
-    const NUDGE = {
-      hold_strap: { L: [0.07, 0.04, 0], R: [-0.06, -0.05, 0] },
-      phone_closeup: { L: [0.0, 0.0, 0], R: [-0.06, -0.05, 0] },
-      idle: { L: [0.07, 0.06, 0], R: [-0.05, 0.05, 0] },
-      front_stand: { L: [0.07, 0.06, 0], R: [0, 0, 0] },
-      sprint_run: { L: [0.05, 0.05, 0], R: [-0.05, 0.05, 0] },
-      reach_hand: { L: [0, 0, 0], R: [-0.04, 0.03, 0] },
-    }[mode];
-    if (NUDGE && b.povNudge !== false) {
-      this.pov.leftArmPivot.position.add(new THREE.Vector3(...NUDGE.L));
-      this.pov.rightArmPivot.position.add(new THREE.Vector3(...NUDGE.R));
-    }
-    // Organic hand micro-motion so POV hands never look frozen
-    const bob = fbm1(globalTime * 0.8, 77) * 0.008;
-    this.pov.leftArmPivot.position.y += bob;
-    this.pov.rightArmPivot.position.y += fbm1(globalTime * 0.8, 79) * 0.008;
+    const prevMode = i > 0 ? this._beatPovMode(this.beats[i - 1]) : mode;
+    const blendT = b.povBlend ?? 0.38;
+    const blend = prevMode !== mode && lt < blendT ? clamp01(lt / Math.max(1e-4, blendT)) : 1;
+    const rawBeatFish = b.fisheye ?? this.fisheye;
+
+    this.pov.update({
+      mode,
+      prevMode,
+      blend,
+      u,
+      localTime: lt,
+      time: globalTime,
+      camera: this.camera,
+      fov: this.camera.fov,
+      fisheye: Math.max(0.35, rawBeatFish),
+      zoom: b.zoom ?? this.ep.post?.zoom ?? 1,
+      aspect: this.camera.aspect,
+      groundY: 0,
+      phoneAlert: Boolean(b.phoneAlert),
+      phoneAlreadyUp: Boolean(b.phoneAlreadyUp),
+      flicker: this._flickerGate ?? 1,
+      flashlightIntensity: b.flashlightIntensity ?? 6.5,
+    });
   }
 
   _currentEnv(i) {
     const ctx = this.beatCtx[i];
     return ctx ? this.envs.get(ctx.envKey) : null;
   }
-
-  /* ───────────────────────────── SPEECH ───────────────────────────── */
 
   _mouthLevel(id, beat, lt, frameIndex, d) {
     const lip = this.ep.lipsync?.[id];
@@ -655,15 +560,19 @@ export class UniversalStage {
     return 0;
   }
 
-  /* ───────────────────────────── FRAME ───────────────────────────── */
-
   evaluateBeat(beat, localTime, globalTime, frameIndex = 0) {
     const i = Math.max(0, this.beats.indexOf(beat));
     const ctx = this.beatCtx[i];
     const mood = ctx.mood;
-    const dur = Math.max(0.05, beat.end - beat.start);
+    const dur = Math.max(0.05, beat.end - bStart(beat));
     const u = clamp01(localTime / dur);
     const lt = localTime;
+
+    function bStart(b) { return b.start || 0; }
+
+    // Toggle inverted hulls only if a beat explicitly disables screen-space ink
+    const useInk = Boolean(this.ink && beat.ink !== false);
+    for (const h of this._invertedHulls) h.visible = !useInk;
 
     // ── Environment & sky ─────────────────────────────
     const env = this.envs.get(ctx.envKey);
@@ -712,18 +621,16 @@ export class UniversalStage {
     this.hemi.groundColor.setHex(L.hemiGround);
     this.hemi.intensity = L.hemi * (lb.ambient ?? 1) * (1 - dim * 0.6) + lightning * 2;
     const sunDir = this.sky.sunDirection();
-    if (sunDir.y < 0.42) { sunDir.y = 0.42; sunDir.normalize(); }
+    if (sunDir.y < 0.45) { sunDir.y = 0.45; sunDir.normalize(); }
     const sc = env.shadow?.center || [0, 0, 0];
-    const ss = env.shadow?.size || 10;
     this.key.position.set(sc[0] + sunDir.x * 25, sc[1] + sunDir.y * 25, sc[2] + sunDir.z * 25);
     this.key.target.position.set(sc[0], sc[1], sc[2]);
-    const sh = this.key.shadow.camera;
-    if (sh.right !== ss) { sh.left = -ss; sh.right = ss; sh.top = ss; sh.bottom = -ss; sh.near = 1; sh.far = 70; sh.updateProjectionMatrix(); }
     this.key.color.setHex(lb.keyColor ?? L.keyColor);
     this.key.intensity = L.key * (lb.key ?? 1) * (1 - dim * 0.8) + lightning * 3;
     this.rim.color.setHex(L.rimColor);
     this.rim.intensity = L.rim * (1 - dim * 0.7);
     this.rim.position.set(-sunDir.x * 10 + sc[0], 6, -sunDir.z * 10 + sc[2]);
+
     for (const p of env.practicals) {
       let k = (L.practical ?? 1) * (lb.practical ?? 1) * practicalGate;
       if (p.flicker) k *= 1 - p.flicker * (0.5 + 0.5 * fbm1(globalTime * 9 + p.base * 3, 7));
@@ -734,7 +641,6 @@ export class UniversalStage {
       }
     }
 
-    // Fog follows horizon
     const fogSpec = ctx.fog !== undefined ? ctx.fog : env.defaults?.fog;
     if (fogSpec) {
       const fc = mood.fog.color === 'horizon' || mood.fog.color == null ? this.sky.horizonColor() : new THREE.Color(mood.fog.color);
@@ -762,18 +668,18 @@ export class UniversalStage {
     // ── Camera ────────────────────────────────────────
     const tr = this.camTrack[i];
     const base = this._camBase(i, lt);
-    const hh = (tr.handheld ?? mood.camera.handheld ?? 0.3);
+    const hh = (tr.handheld ?? mood.camera.handheld ?? 0.24);
     const seed = 3.3;
-    const hx = fbm1(globalTime * 0.55, seed) * 0.025 * hh;
-    const hy = fbm1(globalTime * 0.5, seed + 1) * 0.018 * hh;
-    const hz = fbm1(globalTime * 0.45, seed + 2) * 0.015 * hh;
+    const hx = fbm1(globalTime * 0.55, seed) * 0.022 * hh;
+    const hy = fbm1(globalTime * 0.5, seed + 1) * 0.016 * hh;
+    const hz = fbm1(globalTime * 0.45, seed + 2) * 0.014 * hh;
     let bobY = 0;
     let bobX = 0;
     if (tr.walk || beat.sprintBob) {
       const style = tr.walk === 'run' || beat.sprintBob ? 'run' : 'walk';
       const f = style === 'run' ? 2.6 : 1.8;
-      bobY = Math.abs(Math.sin(globalTime * Math.PI * f)) * (style === 'run' ? 0.06 : 0.028);
-      bobX = Math.sin(globalTime * Math.PI * f * 0.5) * (style === 'run' ? 0.03 : 0.015);
+      bobY = Math.abs(Math.sin(globalTime * Math.PI * f)) * (style === 'run' ? 0.055 : 0.024);
+      bobX = Math.sin(globalTime * Math.PI * f * 0.5) * (style === 'run' ? 0.026 : 0.013);
     }
     let shakeAmt = 0;
     if (typeof tr.shake === 'number') shakeAmt = tr.shake;
@@ -794,7 +700,6 @@ export class UniversalStage {
       sy += fbm1(globalTime * 9.5, 92) * 0.035 * shakeAmt;
       sr += fbm1(globalTime * 8, 93) * 0.03 * shakeAmt;
     }
-    // Whip transition: fast yaw swing into the beat
     let whip = 0;
     const trans = beat.transition;
     const transDur = beat.transitionDur ?? 0.35;
@@ -804,9 +709,9 @@ export class UniversalStage {
     this.camera.updateProjectionMatrix();
     this.camera.position.set(base.pos[0] + hx + bobX + sx, base.pos[1] + hy + bobY + sy, base.pos[2] + hz);
     this.camera.lookAt(base.look[0], base.look[1], base.look[2]);
-    this.camera.rotateY(fbm1(globalTime * 0.4, seed + 4) * 0.012 * hh + whip);
-    this.camera.rotateX(fbm1(globalTime * 0.42, seed + 5) * 0.01 * hh);
-    this.camera.rotateZ((base.roll || 0) * DEG + fbm1(globalTime * 0.3, seed + 6) * 0.008 * hh + sr);
+    this.camera.rotateY(fbm1(globalTime * 0.4, seed + 4) * 0.01 * hh + whip);
+    this.camera.rotateX(fbm1(globalTime * 0.42, seed + 5) * 0.008 * hh);
+    this.camera.rotateZ((base.roll || 0) * DEG + fbm1(globalTime * 0.3, seed + 6) * 0.007 * hh + sr);
     this.camera.updateMatrixWorld();
     const camPos = this.camera.position;
 
@@ -879,7 +784,6 @@ export class UniversalStage {
       const dt = lt - f.at;
       if (dt >= 0 && dt < (f.dur ?? 0.25)) { fade = Math.max(fade, 1 - dt / (f.dur ?? 0.25)); fadeColor = f.color ?? 0xffffff; }
     }
-    if (lightning > 0.5 && !fx.flash) { /* lightning lights the scene, no full-frame flash */ }
     let blinkAmount = 0;
     const blinkAt = fx.blinkAt ?? beat.blinkAt;
     if (blinkAt != null) {
@@ -895,17 +799,23 @@ export class UniversalStage {
 
     const grade = { ...mood.grade, ...(beat.grade || {}) };
     if (trans === 'whip' && lt < transDur) grade.ca = (grade.ca || 0) + whip * 0.01;
+    const rawBeatFish = beat.fisheye ?? this.fisheye;
+
     return {
       usesGrade: true,
-      fisheye: beat.fisheye ?? this.fisheye,
+      fisheye: Math.max(0.35, rawBeatFish),
       zoom: beat.zoom ?? this.ep.post?.zoom ?? 1,
       blur: (beat.blur ?? 0) + whip * 0.6,
       dim,
       fade,
       fadeColor,
       grade: { ...(this.ep.post?.grade || {}), ...grade },
-      ink: this.ink && beat.ink !== false
-        ? { ...this.ink, ...(typeof beat.ink === 'object' ? beat.ink : {}), exclude: this._inkExclude || (this._inkExclude = [this.sky.mesh, ...[...this.weathers.values()].map((w) => w.object)]) }
+      ink: useInk
+        ? {
+            ...this.ink,
+            ...(typeof beat.ink === 'object' ? beat.ink : {}),
+            exclude: this._inkExclude || (this._inkExclude = [this.sky.mesh, ...[...this.weathers.values()].map((w) => w.object)]),
+          }
         : null,
       vignette: 0,
       blinkAmount,
@@ -917,7 +827,6 @@ export class UniversalStage {
   }
 }
 
-/** Text-aware procedural lip flaps: syllable-ish opening per word, closed between words. */
 export function speechMouth(text, t, dur, seed = 0) {
   const words = text.replace(/[*]/g, '').split(/\s+/).filter(Boolean);
   if (!words.length || t >= dur) return 0;

@@ -1,20 +1,34 @@
 import * as THREE from 'three';
 
 /**
- * CINEMATIC POST PIPELINE (deterministic, frame-seeded)
+ * LIGNE CLAIRE + CONVEX FISHEYE POST PIPELINE (deterministic, frame-seeded)
  *
- *   scene ─► MSAA supersampled HDR target ─► bright-pass ─► 2× separable blur (bloom)
- *         ─► composite: fisheye · chromatic aberration · bloom · exposure · white balance
- *            lift/gain split-tone · contrast · saturation · sRGB · sharpen · vignette
- *            film grain · VHS · letterbox · fade/flash · dim · freeze blur
- *
- * `legacy: true` reproduces the original POV3D fisheye-only look (no sRGB encode, no grade)
- * so older episodes (e.g. dont-smile-back) render the same as before.
+ *   1. Scene pass -> supersampled HDR target (flat/2-step gouache colors + hand-drawn canvas details)
+ *   2. Normal + Depth pass (`inkRT`) + Object/Part-ID pass (`idRT`) at supersampled resolution
+ *   3. Composite pass:
+ *      - Mandatory convex barrel fisheye distortion (`fisheyeUv`)
+ *      - Clean gouache grade (sRGB, subtle split-tone, zero muddy grain by default)
+ *      - Screen-space Ligne Claire India-ink key-plate (`inkAtScreen`) evaluated in OUTPUT SCREEN PIXELS
+ *        (`fisheyeUv(uv + screenOffset)`), guaranteeing 100% uniform Rotring pen line weight from center
+ *        to extreme fisheye edges, printed cleanly OVER colors & lights just like a Franco-Belgian comic!
  */
 
 const quadVert = /* glsl */ `
   varying vec2 vUv;
   void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
+`;
+
+const idVert = /* glsl */ `
+  void main() {
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const idFrag = /* glsl */ `
+  uniform vec3 uIdColor;
+  void main() {
+    gl_FragColor = vec4(uIdColor, 1.0);
+  }
 `;
 
 const brightFrag = /* glsl */ `
@@ -61,6 +75,7 @@ const compFrag = /* glsl */ `
   uniform float uBlur;
   uniform float uDim;
   uniform vec2 uTexel;
+  uniform vec2 uScreenTexel;
   uniform float uLegacy;
   uniform float uBloom;
   uniform float uExposure;
@@ -79,9 +94,9 @@ const compFrag = /* glsl */ `
   uniform float uFrame;
   uniform vec3 uFadeColor;
   uniform float uFade;
-  uniform float uShake;
   uniform sampler2D tInkN;
   uniform sampler2D tInkD;
+  uniform sampler2D tInkId;
   uniform float uInk;
   uniform float uInkWidth;
   uniform vec3 uInkColor;
@@ -92,32 +107,6 @@ const compFrag = /* glsl */ `
   float linDepth(float d) {
     float z = d * 2.0 - 1.0;
     return (2.0 * uNear * uFar) / (uFar + uNear - z * (uFar - uNear));
-  }
-
-  // Screen-space anime ink: uniform-width lines on silhouettes (depth jumps) and creases (normal jumps).
-  float inkAt(vec2 uv) {
-    float d0 = linDepth(texture2D(tInkD, uv).x);
-    vec3 n0 = texture2D(tInkN, uv).xyz * 2.0 - 1.0;
-    float e = 0.0;
-    float facing = clamp(abs(n0.z), 0.15, 1.0);
-    for (int k = 0; k < 8; k++) {
-      float a = float(k) * 0.7853982;
-      vec2 o = vec2(cos(a), sin(a)) * uTexel * uInkWidth;
-      float d = linDepth(texture2D(tInkD, uv + o).x);
-      vec3 n = texture2D(tInkN, uv + o).xyz * 2.0 - 1.0;
-      // depth edge relative to distance; grazing surfaces (floors) get a looser threshold
-      float rel = (d - d0) / max(min(d, d0), 1e-3);
-      e = max(e, smoothstep(0.035 / facing, 0.07 / facing, rel));
-      e = max(e, smoothstep(0.28, 0.5, 1.0 - dot(n, n0)) * step(d0, uFar * 0.9));
-    }
-    // fade ink with distance so far scenery stays clean
-    return e * (1.0 - smoothstep(uFar * 0.25, uFar * 0.6, d0));
-  }
-
-  float hash12(vec2 p) {
-    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-    p3 += dot(p3, p3.yzx + 33.33);
-    return fract((p3.x + p3.y) * p3.z);
   }
 
   vec2 fisheyeUv(vec2 uv) {
@@ -132,8 +121,66 @@ const compFrag = /* glsl */ `
     return d * 0.5 + 0.5;
   }
 
+  // True Ligne Claire screen-space edge detector:
+  // Steps in OUTPUT SCREEN UV (screenUv + o) and maps through fisheyeUv(...)
+  // so line thickness is 100% uniform in output pixels across the entire fisheye frame!
+  float inkAtScreen(vec2 screenUv) {
+    vec2 uv0 = fisheyeUv(screenUv);
+    if (uv0.x <= 0.001 || uv0.x >= 0.999 || uv0.y <= 0.001 || uv0.y >= 0.999) return 0.0;
+
+    float rawD0 = texture2D(tInkD, uv0).x;
+    float d0 = linDepth(rawD0);
+    vec3 n0 = texture2D(tInkN, uv0).xyz * 2.0 - 1.0;
+    vec3 id0 = texture2D(tInkId, uv0).rgb;
+    float facing = clamp(abs(n0.z), 0.22, 1.0);
+
+    float eId = 0.0;
+    float eDepth = 0.0;
+    float eCrease = 0.0;
+    float minD = d0;
+
+    // 8-direction ring at half stroke width in screen pixels
+    float rad = uInkWidth * 0.56;
+    for (int k = 0; k < 8; k++) {
+      float a = float(k) * 0.7853982;
+      vec2 off = vec2(cos(a), sin(a)) * uScreenTexel * rad;
+      vec2 uvk = fisheyeUv(screenUv + off);
+      uvk = clamp(uvk, vec2(0.001), vec2(0.999));
+
+      vec3 id = texture2D(tInkId, uvk).rgb;
+      float d = linDepth(texture2D(tInkD, uvk).x);
+      vec3 n = texture2D(tInkN, uvk).xyz * 2.0 - 1.0;
+      minD = min(minD, d);
+
+      // 1) Crisp part / silhouette boundary from Object-ID difference
+      vec3 diff = abs(id - id0);
+      float idJump = step(0.035, max(diff.r, max(diff.g, diff.b)));
+      eId = max(eId, idJump);
+
+      // 2) Self-overlapping depth discontinuity within the same mesh
+      float rel = abs(d - d0) / max(min(d, d0), 0.18);
+      eDepth = max(eDepth, smoothstep(0.075 / facing, 0.14 / facing, rel));
+
+      // 3) Sharp architectural / furniture box corners (> ~60 deg only — zero facet banding on cylinders/spheres!)
+      if (rawD0 < 0.9999 && d < 55.0) {
+        eCrease = max(eCrease, smoothstep(0.52, 0.72, 1.0 - dot(n, n0)));
+      }
+    }
+
+    float edge = max(eId, max(eDepth, eCrease * 0.88));
+    // Keep foreground & midground 100% bold, gently taper ultra-far horizon ridges to 74% weight
+    float distWeight = mix(1.0, 0.74, smoothstep(28.0, 115.0, minD));
+    return edge * distWeight;
+  }
+
+  float hash12(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+  }
+
   vec4 sampleSafe(vec2 uv) {
-    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec4(0.03, 0.04, 0.06, 1.0);
+    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec4(0.05, 0.05, 0.08, 1.0);
     return texture2D(tScene, uv);
   }
 
@@ -143,15 +190,13 @@ const compFrag = /* glsl */ `
   }
 
   vec3 softClip(vec3 c) {
-    // Gentle highlight shoulder: keeps toon colors exact below ~0.8, rolls off bloom/hot lights
-    vec3 x = max(c - 0.8, 0.0);
-    return min(c, 0.8) + x / (1.0 + x * 2.5);
+    vec3 x = max(c - 0.84, 0.0);
+    return min(c, 0.84) + x / (1.0 + x * 2.2);
   }
 
   void main() {
     vec2 uv = vUv;
 
-    // VHS horizontal line jitter + tracking band
     if (uVHS > 0.001) {
       float row = floor(uv.y * 240.0);
       float j = (hash12(vec2(row, floor(uFrame * 0.5))) - 0.5) * 0.004 * uVHS;
@@ -168,7 +213,14 @@ const compFrag = /* glsl */ `
       float b = sampleSafe(baseUv - dir * uCA * 2.0).b;
       col = vec4(r, g, b, 1.0);
     } else {
-      col = sampleSafe(baseUv);
+      // 4-tap supersampled scene fetch in output-pixel neighborhood for crisp inner texture lines
+      vec2 q = uScreenTexel * 0.25;
+      col = 0.25 * (
+        sampleSafe(fisheyeUv(uv + vec2(-q.x, -q.y))) +
+        sampleSafe(fisheyeUv(uv + vec2( q.x, -q.y))) +
+        sampleSafe(fisheyeUv(uv + vec2(-q.x,  q.y))) +
+        sampleSafe(fisheyeUv(uv + vec2( q.x,  q.y)))
+      );
     }
 
     if (uSharpen > 0.001 && uBlur < 0.005) {
@@ -194,76 +246,76 @@ const compFrag = /* glsl */ `
 
     vec3 c = col.rgb;
 
-    if (uInk > 0.001 && baseUv.x > 0.0 && baseUv.x < 1.0 && baseUv.y > 0.0 && baseUv.y < 1.0) {
-      vec2 h = uTexel * 0.5;
-      float e = 0.25 * (inkAt(baseUv + vec2(-h.x, -h.y)) + inkAt(baseUv + vec2(h.x, -h.y))
-                      + inkAt(baseUv + vec2(-h.x, h.y)) + inkAt(baseUv + vec2(h.x, h.y)));
-      c = mix(c, uInkColor, e * uInk);
-    }
-
     if (uLegacy < 0.5) {
-      // Bloom (linear space)
       if (uBloom > 0.001) c += texture2D(tBloom, baseUv).rgb * uBloom;
       c *= uExposure;
-      // White balance: temperature (blue<->amber) + tint (green<->magenta)
-      c *= vec3(1.0 + uTemperature * 0.35, 1.0 - uTint * 0.25, 1.0 - uTemperature * 0.35);
+      c *= vec3(1.0 + uTemperature * 0.32, 1.0 - uTint * 0.22, 1.0 - uTemperature * 0.32);
       c = softClip(c);
-      // Display encode, then grade in perceptual space
       c = linearToSRGB(c);
       c = c * uGain + uLift * (1.0 - c);
       c = (c - 0.5) * uContrast + 0.5;
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
       c = mix(vec3(l), c, uSaturation);
-      // VHS chroma bleed + scanlines
       if (uVHS > 0.001) {
         float sl = 0.5 + 0.5 * sin(vUv.y * 1280.0 * 1.5);
         c *= 1.0 - sl * 0.08 * uVHS;
         c = mix(c, vec3(l) * vec3(1.02, 1.0, 0.95), 0.15 * uVHS);
       }
-      // Vignette
-      vec2 vp = vUv - 0.5;
-      vp.x *= uAspect * 1.35;
-      float vig = smoothstep(0.85, 0.2, length(vp));
-      c *= mix(1.0 - uVignette, 1.0, vig);
-      // Film grain (animated, deterministic per frame)
+      if (uVignette > 0.001) {
+        vec2 vp = vUv - 0.5;
+        vp.x *= uAspect * 1.35;
+        float vig = smoothstep(0.88, 0.24, length(vp));
+        c *= mix(1.0 - uVignette, 1.0, vig);
+      }
       if (uGrain > 0.0001) {
         float n = hash12(vUv * vec2(1931.0, 2713.0) + uFrame * 17.13) - 0.5;
         c += n * uGrain * (1.0 - l * 0.5);
       }
     }
 
+    // Ligne Claire India-ink key-plate printed OVER gouache colors & lighting (4x RGSS subpixel AA!)
+    if (uInk > 0.001 && uBlur < 0.15) {
+      vec2 s = uScreenTexel;
+      float e = 0.25 * (
+        inkAtScreen(uv + vec2(-0.375 * s.x, -0.125 * s.y)) +
+        inkAtScreen(uv + vec2( 0.125 * s.x, -0.375 * s.y)) +
+        inkAtScreen(uv + vec2(-0.125 * s.x,  0.375 * s.y)) +
+        inkAtScreen(uv + vec2( 0.375 * s.x,  0.125 * s.y))
+      );
+      c = mix(c, uInkColor, clamp(e * uInk, 0.0, 1.0));
+    }
+
     c = mix(c, uFadeColor, clamp(uFade, 0.0, 1.0));
     c *= (1.0 - clamp(uDim, 0.0, 0.96));
 
-    // Letterbox bars
     if (uLetterbox > 0.001) {
       float bar = uLetterbox * 0.5;
       if (vUv.y < bar || vUv.y > 1.0 - bar) c = vec3(0.0);
     }
 
-    // Dither to avoid gradient banding (skipped in legacy mode to stay bit-identical to the original look)
     if (uLegacy < 0.5) c += (hash12(gl_FragCoord.xy + uFrame) - 0.5) / 255.0;
     gl_FragColor = vec4(c, 1.0);
   }
 `;
 
 export const DEFAULT_GRADE = {
-  exposure: 1.0, contrast: 1.0, saturation: 1.0, temperature: 0.0, tint: 0.0,
+  exposure: 1.0, contrast: 1.02, saturation: 1.06, temperature: 0.0, tint: 0.0,
   lift: [0, 0, 0], gain: [1, 1, 1],
-  vignette: 0.0, grain: 0.0, bloom: 0.0, bloomThreshold: 0.85, ca: 0.0, vhs: 0.0, letterbox: 0.0, sharpen: 0.0,
+  vignette: 0.0, grain: 0.0, bloom: 0.0, bloomThreshold: 0.88, ca: 0.0, vhs: 0.0, letterbox: 0.0, sharpen: 0.08,
 };
 
 export class PostPipeline {
-  constructor(renderer, W, H, { supersample = 1.35, legacy = false, msaa = 4 } = {}) {
+  constructor(renderer, W, H, { supersample = 2.0, legacy = false, msaa = 4 } = {}) {
     this.renderer = renderer;
     this.W = W;
     this.H = H;
     this.legacy = legacy;
-    const gl = renderer.getContext();
     const canFloat = renderer.capabilities.isWebGL2 && renderer.extensions.has('EXT_color_buffer_float');
     const type = !legacy && canFloat ? THREE.HalfFloatType : THREE.UnsignedByteType;
     const rtW = Math.round(W * supersample);
+    this.rtW = rtW;
     const rtH = Math.round(H * supersample);
+    this.rtH = rtH;
     const maxSamples = renderer.capabilities.maxSamples || 0;
     this.sceneRT = new THREE.WebGLRenderTarget(rtW, rtH, {
       minFilter: THREE.LinearFilter,
@@ -284,7 +336,7 @@ export class PostPipeline {
     this.scene.add(this.quad);
 
     this.brightMat = new THREE.ShaderMaterial({
-      uniforms: { tSrc: { value: this.sceneRT.texture }, uThreshold: { value: 0.85 }, uTexel: { value: new THREE.Vector2(1 / rtW, 1 / rtH) } },
+      uniforms: { tSrc: { value: this.sceneRT.texture }, uThreshold: { value: 0.88 }, uTexel: { value: new THREE.Vector2(1 / rtW, 1 / rtH) } },
       vertexShader: quadVert, fragmentShader: brightFrag, depthTest: false, depthWrite: false,
     });
     this.blurMat = new THREE.ShaderMaterial({
@@ -300,6 +352,7 @@ export class PostPipeline {
       uBlur: { value: 0 },
       uDim: { value: 0 },
       uTexel: { value: new THREE.Vector2(1 / rtW, 1 / rtH) },
+      uScreenTexel: { value: new THREE.Vector2(1 / W, 1 / H) },
       uLegacy: { value: legacy ? 1 : 0 },
       uBloom: { value: 0 },
       uExposure: { value: 1 },
@@ -318,22 +371,23 @@ export class PostPipeline {
       uFrame: { value: 0 },
       uFadeColor: { value: new THREE.Color(0, 0, 0) },
       uFade: { value: 0 },
-      uShake: { value: 0 },
       tInkN: { value: null },
       tInkD: { value: null },
+      tInkId: { value: null },
       uInk: { value: 0 },
-      uInkWidth: { value: 2.5 },
-      uInkColor: { value: new THREE.Color(0x14161c) },
-      uNear: { value: 0.05 },
-      uFar: { value: 400 },
+      uInkWidth: { value: 2.0 },
+      uInkColor: { value: new THREE.Color(0.086, 0.082, 0.114) }, // sRGB #16151d rich Franco-Belgian India ink
+      uNear: { value: 0.08 },
+      uFar: { value: 280 },
     };
     this.compMat = new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: quadVert, fragmentShader: compFrag, depthTest: false, depthWrite: false });
     this.bw = bw;
     this.bh = bh;
-    this.rtW = rtW;
-    this.rtH = rtH;
     this.inkRT = null;
-    void gl;
+    this.idRT = null;
+    this._nextGid = 1;
+    this._keyToGid = new Map();
+    this._gidMatCache = new Map();
   }
 
   _pass(mat, target) {
@@ -342,10 +396,35 @@ export class PostPipeline {
     this.renderer.render(this.scene, this.camera);
   }
 
+  _getIdMaterial(mesh, srcMat) {
+    const key = mesh.userData?.inkGroup != null ? `g:${mesh.userData.inkGroup}` : `m:${mesh.uuid}`;
+    let gid = this._keyToGid.get(key);
+    if (!gid) {
+      gid = this._nextGid++;
+      this._keyToGid.set(key, gid);
+    }
+    const side = srcMat?.side ?? THREE.FrontSide;
+    const mKey = `${gid}|${side}`;
+    let mat = this._gidMatCache.get(mKey);
+    if (!mat) {
+      const r = ((gid * 73) % 223 + 32) / 255;
+      const g = ((gid * 151) % 227 + 28) / 255;
+      const b = ((gid * 199) % 229 + 26) / 255;
+      mat = new THREE.ShaderMaterial({
+        uniforms: { uIdColor: { value: new THREE.Vector3(r, g, b) } },
+        vertexShader: idVert,
+        fragmentShader: idFrag,
+        side,
+      });
+      this._gidMatCache.set(mKey, mat);
+    }
+    return mat;
+  }
+
   /**
-   * Anime ink pass: renders view-space normals + depth of OPAQUE geometry only
-   * (transparent glass, inverted-hull outlines, particles, lines, sky dome are skipped),
-   * then the composite draws uniform-width lines from depth/normal discontinuities.
+   * Ligne Claire Ink Pass:
+   *  1) `inkRT`: View-space normals + linearizable hardware depth of opaque non-excluded meshes
+   *  2) `idRT`: Crisp un-filtered Object/Part-ID color per `inkGroup` / mesh (`samples: 0`, `NearestFilter`)
    */
   _renderInk(scene, camera, ink) {
     if (!this.inkRT) {
@@ -357,49 +436,91 @@ export class PostPipeline {
         type: THREE.UnsignedByteType,
         depthBuffer: true,
         depthTexture,
+        samples: 0,
       });
-      this.normalMat = new THREE.MeshNormalMaterial();
+      this.idRT = new THREE.WebGLRenderTarget(this.rtW, this.rtH, {
+        minFilter: THREE.NearestFilter,
+        magFilter: THREE.NearestFilter,
+        type: THREE.UnsignedByteType,
+        depthBuffer: true,
+        samples: 0,
+      });
+      this.normalMatFront = new THREE.MeshNormalMaterial({ side: THREE.FrontSide });
+      this.normalMatDouble = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide });
     }
+
     const swapped = [];
     const hidden = [];
     const exclude = new Set(ink.exclude || []);
     scene.traverseVisible((o) => {
       if (o === scene) return;
-      if (exclude.has(o)) { hidden.push(o); return; }
-      if (o.isPoints || o.isLine || o.isSprite) { hidden.push(o); return; }
+      if (exclude.has(o) || o.userData?.noInk || o.userData?.isInvertedHull) {
+        hidden.push(o);
+        return;
+      }
+      if (o.isPoints || o.isLine || o.isSprite) {
+        hidden.push(o);
+        return;
+      }
       if (!o.isMesh) return;
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
-      if (!m || m.transparent || m.side === THREE.BackSide || m.depthWrite === false || m.visible === false) { hidden.push(o); return; }
-      swapped.push([o, o.material]);
+      if (!m || m.transparent || m.side === THREE.BackSide || m.depthWrite === false || m.visible === false) {
+        hidden.push(o);
+        return;
+      }
+      swapped.push([o, o.material, m]);
     });
+
     for (const o of hidden) o.visible = false;
-    for (const [o] of swapped) o.material = this.normalMat;
+
     const bg = scene.background;
     const fog = scene.fog;
+    const prevClear = this.renderer.getClearColor(new THREE.Color());
+    const prevAlpha = this.renderer.getClearAlpha();
     scene.background = null;
     scene.fog = null;
+    this.renderer.setClearColor(0x000000, 1);
+
+    // 1) Normal + Depth pass
+    for (const [o, , m] of swapped) {
+      o.material = m.side === THREE.DoubleSide ? this.normalMatDouble : this.normalMatFront;
+    }
     this.renderer.setRenderTarget(this.inkRT);
+    this.renderer.clear(true, true, false);
     this.renderer.render(scene, camera);
+
+    // 2) Object / Part ID pass
+    for (const [o, , m] of swapped) {
+      o.material = this._getIdMaterial(o, m);
+    }
+    this.renderer.setRenderTarget(this.idRT);
+    this.renderer.clear(true, true, false);
+    this.renderer.render(scene, camera);
+
+    // Restore scene
+    this.renderer.setClearColor(prevClear, prevAlpha);
     scene.background = bg;
     scene.fog = fog;
-    for (const [o, m] of swapped) o.material = m;
+    for (const [o, origMat] of swapped) o.material = origMat;
     for (const o of hidden) o.visible = true;
 
     const u = this.u;
     u.tInkN.value = this.inkRT.texture;
     u.tInkD.value = this.inkRT.depthTexture;
+    u.tInkId.value = this.idRT.texture;
     u.uInk.value = ink.strength ?? 1;
-    u.uInkWidth.value = (ink.width ?? 2.2) * (this.rtW / this.W);
-    u.uInkColor.value.set(ink.color ?? 0x14161c);
+    u.uInkWidth.value = ink.width ?? 2.0;
+    if (ink.color != null) {
+      const col = new THREE.Color(ink.color);
+      // Store sRGB perceptual components directly since uInkColor is mixed post-sRGB
+      const srgb = {};
+      col.getRGB(srgb, THREE.SRGBColorSpace);
+      u.uInkColor.value.set(srgb.r, srgb.g, srgb.b);
+    }
     u.uNear.value = camera.near;
     u.uFar.value = camera.far;
   }
 
-  /**
-   * @param {THREE.Scene} scene
-   * @param {THREE.Camera} camera
-   * @param {object} p { fisheye, zoom, blur, dim, frame, fade, fadeColor, grade:{...} }
-   */
   render(scene, camera, p = {}) {
     const g = { ...DEFAULT_GRADE, ...(p.grade || {}) };
     const u = this.u;

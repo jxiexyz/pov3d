@@ -1,8 +1,7 @@
-// Deterministic headless Chromium frame capture for Stickman 3D Kit.
-//   node render/capture.mjs stills --episode tembok-putih-nobar --fps 24 --w 720 --h 1280
-//   node render/capture.mjs full   --episode tembok-putih-nobar --frames 2371 --fps 24 --w 720 --h 1280
+// Deterministic headless Chromium frame capture for POV3D (multi-worker CPU parallel in `full` mode).
 import { chromium } from 'playwright-core';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import os from 'node:os';
 
 const argv = process.argv.slice(2);
 const mode = argv[0] ?? 'stills';
@@ -11,43 +10,52 @@ const arg = (name, fallback) => {
   return i === -1 ? fallback : argv[i + 1];
 };
 
-const episode = arg('episode', 'tembok-putih-nobar');
+const episode = arg('episode', 'ligne-claire-showcase');
 const framesArg = arg('frames', null);
 const fps = Number(arg('fps', 24));
 const width = Number(arg('w', 720));
 const height = Number(arg('h', 1280));
-const base = arg('url', 'http://127.0.0.1:5173');
+const base = arg('url', 'http://127.0.0.1:5176');
+const workersArg = Number(arg('workers', Math.min(3, Math.max(1, os.cpus().length))));
 const chromePath = process.env.CHROME_PATH || '/usr/bin/chromium';
 
 const url = `${base}/render/index.html?episode=${encodeURIComponent(episode)}${framesArg ? `&frames=${framesArg}` : ''}&fps=${fps}&w=${width}&h=${height}`;
 
-const browser = await chromium.launch({
-  executablePath: chromePath,
-  headless: true,
-  args: [
-    '--no-sandbox',
-    '--disable-dev-shm-usage',
-    '--use-angle=swiftshader',
-    '--enable-unsafe-swiftshader',
-    '--disable-gpu',
-  ],
-});
+const launchArgs = [
+  '--no-sandbox',
+  '--disable-dev-shm-usage',
+  '--use-angle=swiftshader',
+  '--enable-unsafe-swiftshader',
+  '--disable-gpu',
+];
 
-try {
+async function openReadyBrowser() {
+  const browser = await chromium.launch({ executablePath: chromePath, headless: true, args: launchArgs });
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
   page.on('pageerror', (err) => console.error('PAGEERROR', err.message));
   page.on('console', (msg) => msg.type() === 'error' && console.error('CONSOLE', msg.text()));
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__ready !== undefined, { timeout: 30000 });
   await page.evaluate(() => window.__ready);
+  return { browser, page };
+}
 
+const primary = await openReadyBrowser();
+
+try {
+  const { page } = primary;
   const meta = await page.evaluate(() => window.__meta || {});
   const total = Number(meta.frames || framesArg || 240);
 
-  async function snap(f, folder, label = String(f).padStart(4, '0')) {
-    await page.evaluate((frame) => window.__frame(frame), f);
+  async function snapOn(p, f, folder, label = String(f).padStart(4, '0'), fmt = 'png') {
+    await p.evaluate((frame) => window.__frame(frame), f);
+    if (fmt === 'jpeg') {
+      const outPath = `${folder}/f${label}.jpg`;
+      await p.screenshot({ path: outPath, type: 'jpeg', quality: 94 });
+      return outPath;
+    }
     const outPath = `${folder}/f${label}.png`;
-    await page.screenshot({ path: outPath });
+    await p.screenshot({ path: outPath });
     return outPath;
   }
 
@@ -68,18 +76,16 @@ try {
 
     const captured = [];
     for (const item of sampleList) {
-      const file = await snap(item.f, 'stills');
+      const file = await snapOn(page, item.f, 'stills');
       captured.push({ ...item, file });
     }
 
-    // Determinism gate (A/B + mid-after-last)
     const mid = Math.floor(total / 2);
-    await snap(mid, 'stills/determinism', 'mida');
-    await snap(mid, 'stills/determinism', 'midb');
-    await snap(total - 1, 'stills/determinism', 'last');
-    await snap(mid, 'stills/determinism', 'midafterlast');
+    await snapOn(page, mid, 'stills/determinism', 'mida');
+    await snapOn(page, mid, 'stills/determinism', 'midb');
+    await snapOn(page, total - 1, 'stills/determinism', 'last');
+    await snapOn(page, mid, 'stills/determinism', 'midafterlast');
 
-    // Compose labeled 4-column contact sheet PNG
     const tiles = [];
     for (const c of captured) {
       const buf = await readFile(c.file);
@@ -122,8 +128,6 @@ try {
     );
     await writeFile('stills/contact-sheet.png', Buffer.from(sheetDataUrl.replace(/^data:image\/png;base64,/, ''), 'base64'));
 
-    // Motion-progression check sheet: 3-column (15% / 50% / 85%) strips for up to 6 spread beats
-    // so QA verifies real character acting, prop contact, and visual transformations!
     const allBeats = meta.beats || [];
     if (allBeats.length > 0) {
       const pickCount = Math.min(6, allBeats.length);
@@ -137,7 +141,7 @@ try {
         const dur = Math.max(0.1, (b.end ?? 1) - (b.start ?? 0));
         for (const [tag, frac] of [['START', 0.15], ['MID', 0.50], ['END', 0.85]]) {
           const mf = Math.min(total - 1, Math.max(0, Math.round((b.start + dur * frac) * fps)));
-          const fPath = await snap(mf, 'stills', `m_${b.id}_${tag}`);
+          const fPath = await snapOn(page, mf, 'stills', `m_${b.id}_${tag}`);
           const buf = await readFile(fPath);
           motionTiles.push({
             label: `${b.id} ${tag} (${(mf / fps).toFixed(1)}s)`,
@@ -183,13 +187,35 @@ try {
     console.log(`stills: ${captured.map((c) => c.f).join(',')} (contact sheet: stills/contact-sheet.png + stills/motion-check.png)`);
   } else if (mode === 'full') {
     await mkdir('frames', { recursive: true });
-    for (let f = 0; f < total; f++) {
-      await snap(f, 'frames');
-      if (f % 60 === 59 || f === total - 1) console.log(`captured ${f + 1}/${total}`);
+    const nWorkers = Math.min(workersArg, total);
+    const pool = [primary];
+    for (let w = 1; w < nWorkers; w++) {
+      pool.push(await openReadyBrowser());
+    }
+    try {
+      let nextFrame = 0;
+      let doneCount = 0;
+      await Promise.all(
+        pool.map(async ({ page: wp }) => {
+          while (true) {
+            const f = nextFrame++;
+            if (f >= total) break;
+            await snapOn(wp, f, 'frames', String(f).padStart(4, '0'), 'jpeg');
+            doneCount++;
+            if (doneCount % 40 === 0 || doneCount === total) {
+              console.log(`captured ${doneCount}/${total} (${nWorkers} workers)`);
+            }
+          }
+        })
+      );
+    } finally {
+      for (let w = 1; w < pool.length; w++) {
+        await pool[w].browser.close();
+      }
     }
   } else {
     throw new Error('Expected stills or full');
   }
 } finally {
-  await browser.close();
+  await primary.browser.close();
 }

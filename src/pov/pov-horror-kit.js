@@ -2,12 +2,11 @@ import * as THREE from 'three';
 import { clamp01, lerp, smoothstep } from '../utils/math.js';
 import { makeCanvasTexture, outlinedMesh, toonMat } from '../utils/toon-materials.js';
 
-export const POV_INK = 0x111318;
+export const POV_INK = 0x16151d;
 export const smoothRange = (e0, e1, x) => smoothstep((x - e0) / Math.max(1e-5, e1 - e0));
 
-/**
- * Rounded rectangle 2D THREE.Shape for beveled iPhone Pro chassis & rounded screen glass.
- */
+let _handSeq = 1;
+
 export function makeRoundedRectShape(w, h, r) {
   const s = new THREE.Shape();
   const x = -w * 0.5;
@@ -25,11 +24,8 @@ export function makeRoundedRectShape(w, h, r) {
   return s;
 }
 
-/**
- * Rounded-corner plane geometry with normalized [0..1] UVs so CanvasTextures map cleanly edge-to-edge.
- */
 export function makeRoundedPlaneGeometry(w, h, r) {
-  const geo = new THREE.ShapeGeometry(makeRoundedRectShape(w, h, r), 12);
+  const geo = new THREE.ShapeGeometry(makeRoundedRectShape(w, h, r), 14);
   const pos = geo.attributes.position;
   const uvs = new Float32Array(pos.count * 2);
   for (let i = 0; i < pos.count; i++) {
@@ -40,81 +36,223 @@ export function makeRoundedPlaneGeometry(w, h, r) {
   return geo;
 }
 
+let _ribbedCuffCache = new Map();
+export function getRibbedCuffTexture(baseHex = 0x2f3648) {
+  if (_ribbedCuffCache.has(baseHex)) return _ribbedCuffCache.get(baseHex);
+  const baseCol = new THREE.Color(baseHex);
+  const fill = `#${baseCol.getHexString()}`;
+  const shadeCol = baseCol.clone().offsetHSL(0, 0, -0.08);
+  const shade = `#${shadeCol.getHexString()}`;
+  const tex = makeCanvasTexture(256, 64, (ctx, W, H) => {
+    ctx.fillStyle = fill;
+    ctx.fillRect(0, 0, W, H);
+    // Subtle underside comic shadow band
+    ctx.fillStyle = shade;
+    ctx.fillRect(W * 0.55, 0, W * 0.45, H);
+    // Crisp Ligne Claire rib ink lines
+    ctx.strokeStyle = '#16151d';
+    ctx.lineWidth = 4;
+    const ribs = 14;
+    for (let i = 0; i < ribs; i++) {
+      const x = (i + 0.5) * (W / ribs);
+      ctx.beginPath();
+      ctx.moveTo(x, 6);
+      ctx.lineTo(x, H - 6);
+      ctx.stroke();
+    }
+  });
+  _ribbedCuffCache.set(baseHex, tex);
+  return tex;
+}
+
+let _watchDialTex = null;
+export function getWatchDialTexture() {
+  if (_watchDialTex) return _watchDialTex;
+  _watchDialTex = makeCanvasTexture(128, 128, (ctx, W, H) => {
+    const cx = W * 0.5;
+    const cy = H * 0.5;
+    // Sky-blue Ligne Claire watch dial matching reference illustration
+    ctx.fillStyle = '#93c5fd';
+    ctx.beginPath();
+    ctx.arc(cx, cy, W * 0.46, 0, Math.PI * 2);
+    ctx.fill();
+    // Crisp white comic reflection crescent
+    ctx.fillStyle = '#dbeafe';
+    ctx.beginPath();
+    ctx.arc(cx - 10, cy - 10, W * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+    // Dark ink rim + hands
+    ctx.strokeStyle = '#16151d';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.arc(cx, cy, W * 0.44, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx - 6, cy - 26);
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + 22, cy - 4);
+    ctx.stroke();
+  });
+  return _watchDialTex;
+}
+
 /**
- * Clean artifact-free anime mitten hand for idle/supporting characters (ZERO twisted-wrist bugs!).
+ * Builds a Ligne Claire wristwatch (strap + bezel + sky-blue dial) for the left POV wrist.
  */
-export function createCleanMittenHand(skinMat, scale = 1.0, side = 1) {
+export function createWristwatch(idPrefix = 'pov_watch') {
+  const g = new THREE.Group();
+  const strapMat = toonMat(0x232634, { steps: 2 });
+  const caseMat = toonMat(0x3b4256, { steps: 2 });
+
+  const strap = outlinedMesh(
+    new THREE.CylinderGeometry(0.0335, 0.0345, 0.022, 18),
+    strapMat,
+    { outline: 0.004, outlineColor: POV_INK, inkGroup: `${idPrefix}_strap` }
+  );
+  g.add(strap);
+
+  const bezel = outlinedMesh(
+    new THREE.CylinderGeometry(0.024, 0.024, 0.009, 20),
+    caseMat,
+    { outline: 0.0035, outlineColor: POV_INK, inkGroup: `${idPrefix}_bezel` }
+  );
+  bezel.rotation.z = Math.PI * 0.5;
+  bezel.position.set(-0.029, 0.002, 0.012);
+  bezel.rotation.set(0.35, 0.2, 1.32);
+  g.add(bezel);
+
+  const dial = new THREE.Mesh(
+    new THREE.CircleGeometry(0.0205, 20),
+    new THREE.MeshBasicMaterial({ map: getWatchDialTexture() })
+  );
+  dial.position.set(0, 0.005, 0);
+  dial.rotation.x = -Math.PI * 0.5;
+  dial.userData.inkGroup = `${idPrefix}_dial`;
+  bezel.add(dial);
+
+  return g;
+}
+
+/**
+ * Relaxed comic 4-fingered hand for characters at rest (replaces featureless ball mitten).
+ */
+export function createCleanMittenHand(skinMat, scale = 1.0, side = 1, idPrefix = null) {
+  const uid = idPrefix || `mitten_${_handSeq++}`;
   const g = new THREE.Group();
   g.scale.setScalar(scale);
-  const ol = 0.008;
+  const ol = 0.006;
+
   const palm = outlinedMesh(
-    new THREE.SphereGeometry(0.052, 12, 10),
+    new THREE.SphereGeometry(0.044, 14, 12),
     skinMat,
-    { outline: ol, outlineColor: POV_INK }
+    { outline: ol, outlineColor: POV_INK, inkGroup: `${uid}_palm` }
   );
-  palm.scale.set(0.95, 1.12, 0.72);
+  palm.scale.set(0.92, 1.05, 0.58);
   g.add(palm);
 
+  const xs = [-0.022, -0.007, 0.008, 0.022];
+  const lens = [0.028, 0.034, 0.032, 0.025];
+  for (let i = 0; i < 4; i++) {
+    const f = outlinedMesh(
+      new THREE.CapsuleGeometry(0.0088, lens[i], 5, 8),
+      skinMat,
+      { outline: ol * 0.75, outlineColor: POV_INK, inkGroup: `${uid}_f${i}` }
+    );
+    f.position.set(xs[i], -0.038 - lens[i] * 0.25, 0.004);
+    f.rotation.x = 0.18;
+    g.add(f);
+  }
+
   const thumb = outlinedMesh(
-    new THREE.CapsuleGeometry(0.016, 0.024, 5, 8),
+    new THREE.CapsuleGeometry(0.0105, 0.026, 5, 8),
     skinMat,
-    { outline: ol * 0.85, outlineColor: POV_INK }
+    { outline: ol * 0.75, outlineColor: POV_INK, inkGroup: `${uid}_thumb` }
   );
-  thumb.position.set(-side * 0.042, 0.006, 0.014);
-  thumb.rotation.set(0.2, 0, side * 0.55);
+  thumb.position.set(-side * 0.036, -0.012, 0.014);
+  thumb.rotation.set(0.22, 0, side * 0.52);
   g.add(thumb);
   return g;
 }
 
 /**
- * Clean artifact-free articulated 3D hand using ONLY smooth convex primitives
- * (NEVER ExtrudeGeometry bevels on hands — prevents BackSide outline crack lines!).
- * Poses: 'open_reach' | 'grip_strap' | 'fist'
+ * Ligne Claire articulated 3D comic hand with crisp per-finger `inkGroup` separation
+ * and seamless palm silhouette.
+ * Poses: 'open_reach' | 'open_left' | 'grip_strap' | 'grip_flashlight' | 'fist'
  */
-export function createSculptedHand3D(skinMat, pose = 'open_reach', scale = 1.0) {
+export function createSculptedHand3D(skinMat, pose = 'open_reach', scale = 1.0, idPrefix = null) {
+  const uid = idPrefix || `hand_${_handSeq++}`;
   const g = new THREE.Group();
   g.scale.setScalar(scale);
 
   const ol = 0.0055;
   const palm = outlinedMesh(
-    new THREE.SphereGeometry(0.048, 14, 12),
+    new THREE.SphereGeometry(0.050, 16, 14),
     skinMat,
-    { outline: ol, outlineColor: POV_INK }
+    { outline: ol, outlineColor: POV_INK, inkGroup: `${uid}_palm` }
   );
-  palm.scale.set(1.02, 1.05, 0.48);
+  palm.scale.set(1.04, 1.08, 0.48);
   g.add(palm);
 
-  if (pose === 'open_reach') {
+  if (pose === 'open_reach' || pose === 'open_left') {
+    const isLeft = pose === 'open_left';
+    const s = isLeft ? -1 : 1;
+    // Expressive spread Ligne Claire 5-finger hand (matches reference photo!)
     const specs = [
-      { x: -0.029, y: 0.036, len: 0.044, r: 0.0095, rz: 0.16, rx: 0.10 },
-      { x: -0.010, y: 0.042, len: 0.052, r: 0.0100, rz: 0.05, rx: 0.08 },
-      { x:  0.010, y: 0.040, len: 0.048, r: 0.0098, rz: -0.05, rx: 0.10 },
-      { x:  0.028, y: 0.032, len: 0.038, r: 0.0088, rz: -0.18, rx: 0.14 },
+      { x: -0.031 * s, y: 0.038, len: 0.048, r: 0.0102, rz:  0.20 * s, rx: -0.08 },
+      { x: -0.011 * s, y: 0.045, len: 0.056, r: 0.0108, rz:  0.06 * s, rx: -0.06 },
+      { x:  0.010 * s, y: 0.043, len: 0.052, r: 0.0105, rz: -0.07 * s, rx: -0.08 },
+      { x:  0.029 * s, y: 0.034, len: 0.040, r: 0.0094, rz: -0.22 * s, rx: -0.10 },
     ];
-    for (const f of specs) {
+    specs.forEach((f, idx) => {
       const fGrp = new THREE.Group();
       fGrp.position.set(f.x, f.y, 0);
       fGrp.rotation.set(f.rx, 0, f.rz);
       const seg = outlinedMesh(
-        new THREE.CapsuleGeometry(f.r, f.len, 6, 10),
+        new THREE.CapsuleGeometry(f.r, f.len, 6, 12),
         skinMat,
-        { outline: ol * 0.8, outlineColor: POV_INK }
+        { outline: ol * 0.8, outlineColor: POV_INK, inkGroup: `${uid}_palm` }
       );
       seg.position.y = f.len * 0.5;
       fGrp.add(seg);
       g.add(fGrp);
-    }
+    });
     const thumbGrp = new THREE.Group();
-    thumbGrp.position.set(-0.040, -0.002, 0.006);
-    thumbGrp.rotation.set(0.16, 0.12, 0.72);
+    thumbGrp.position.set(0.040 * (isLeft ? 1 : -1), -0.002, 0.008);
+    thumbGrp.rotation.set(0.10, -0.12 * s, (isLeft ? -0.78 : 0.78));
     const thumb = outlinedMesh(
-      new THREE.CapsuleGeometry(0.011, 0.036, 6, 10),
+      new THREE.CapsuleGeometry(0.0122, 0.040, 6, 12),
       skinMat,
-      { outline: ol * 0.8, outlineColor: POV_INK }
+      { outline: ol * 0.8, outlineColor: POV_INK, inkGroup: `${uid}_palm` }
     );
-    thumb.position.y = 0.020;
+    thumb.position.y = 0.022;
     thumbGrp.add(thumb);
     g.add(thumbGrp);
+  } else if (pose === 'grip_flashlight') {
+    // Right hand wrapping 4 visible comic fingers underneath/around flashlight barrel + thumb on top
+    palm.scale.set(1.06, 1.12, 0.56);
+    palm.position.set(0.026, -0.005, 0.016);
+    for (let i = 0; i < 4; i++) {
+      const zOff = -0.046 + i * 0.028;
+      const knuckle = outlinedMesh(
+        new THREE.CapsuleGeometry(0.0125, 0.034, 6, 12),
+        skinMat,
+        { outline: ol * 0.85, outlineColor: POV_INK, inkGroup: `${uid}_gf${i}` }
+      );
+      knuckle.position.set(-0.024, -0.016 - i * 0.003, zOff);
+      knuckle.rotation.set(0.12, 0.18, 1.15);
+      g.add(knuckle);
+    }
+    const thumb = outlinedMesh(
+      new THREE.CapsuleGeometry(0.0135, 0.042, 6, 12),
+      skinMat,
+      { outline: ol * 0.85, outlineColor: POV_INK, inkGroup: `${uid}_gthumb` }
+    );
+    thumb.position.set(0.014, 0.026, -0.034);
+    thumb.rotation.set(-1.15, -0.25, 0.32);
+    g.add(thumb);
   } else if (pose === 'grip_strap') {
     palm.scale.set(1.06, 0.88, 0.62);
     palm.position.set(0, -0.006, -0.010);
@@ -123,7 +261,7 @@ export function createSculptedHand3D(skinMat, pose = 'open_reach', scale = 1.0) 
       const knuckle = outlinedMesh(
         new THREE.CapsuleGeometry(0.0125, 0.028, 6, 10),
         skinMat,
-        { outline: ol * 0.85, outlineColor: POV_INK }
+        { outline: ol * 0.85, outlineColor: POV_INK, inkGroup: `${uid}_sf${i}` }
       );
       knuckle.position.set(xs[i], 0.012 + (i === 1 || i === 2 ? 0.004 : 0), 0.022);
       knuckle.rotation.x = 0.35;
@@ -132,7 +270,7 @@ export function createSculptedHand3D(skinMat, pose = 'open_reach', scale = 1.0) 
     const thumb = outlinedMesh(
       new THREE.CapsuleGeometry(0.0125, 0.036, 6, 10),
       skinMat,
-      { outline: ol * 0.85, outlineColor: POV_INK }
+      { outline: ol * 0.85, outlineColor: POV_INK, inkGroup: `${uid}_sthumb` }
     );
     thumb.position.set(-0.014, -0.014, 0.030);
     thumb.rotation.set(0.15, 0.1, -1.35);
@@ -144,7 +282,7 @@ export function createSculptedHand3D(skinMat, pose = 'open_reach', scale = 1.0) 
       const k = outlinedMesh(
         new THREE.CapsuleGeometry(0.0115, 0.022, 6, 10),
         skinMat,
-        { outline: ol * 0.8, outlineColor: POV_INK }
+        { outline: ol * 0.8, outlineColor: POV_INK, inkGroup: `${uid}_kf${i}` }
       );
       k.position.set(xs[i], 0.018, 0.024);
       k.rotation.x = 0.55;
@@ -153,7 +291,7 @@ export function createSculptedHand3D(skinMat, pose = 'open_reach', scale = 1.0) 
     const thumb = outlinedMesh(
       new THREE.CapsuleGeometry(0.012, 0.032, 6, 10),
       skinMat,
-      { outline: ol * 0.8, outlineColor: POV_INK }
+      { outline: ol * 0.8, outlineColor: POV_INK, inkGroup: `${uid}_kthumb` }
     );
     thumb.position.set(-0.015, -0.006, 0.032);
     thumb.rotation.set(0.2, 0.1, -1.25);
@@ -163,8 +301,7 @@ export function createSculptedHand3D(skinMat, pose = 'open_reach', scale = 1.0) 
 }
 
 /**
- * Generates high-res 512x980 iPhone Pro Dynamic Island Lock Screen & Alert Screen CanvasTextures.
- * Customize copy cleanly per episode for diegetic storytelling!
+ * High-res 512x980 Ligne Claire graphic comic smartphone Lock & Alert screens.
  */
 export function createIPhoneScreenTextures({
   timeText = '11:47',
@@ -180,34 +317,25 @@ export function createIPhoneScreenTextures({
   liveTag = '● LIVE',
 } = {}) {
   const drawStatusBarAndIsland = (ctx, W, H, { darkBg = false, alertActive = false } = {}) => {
-    const fg = darkBg ? '#f8fafc' : '#0f172a';
+    const fg = darkBg ? '#f8fafc' : '#16151d';
     ctx.fillStyle = fg;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.font = '800 30px "DejaVu Sans", Arial, sans-serif';
     ctx.fillText(timeText, 34, 48);
 
-    // Dynamic Island pill
     const pillW = alertActive ? 196 : 164;
     const pillH = 44;
     const pillX = (W - pillW) * 0.5;
     const pillY = 26;
-    ctx.fillStyle = '#07080c';
+    ctx.fillStyle = '#16151d';
     ctx.beginPath();
     ctx.roundRect(pillX, pillY, pillW, pillH, pillH * 0.5);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
 
-    // Camera lens glint
-    ctx.fillStyle = '#182438';
+    ctx.fillStyle = '#60a5fa';
     ctx.beginPath();
-    ctx.arc(pillX + pillW - 26, pillY + pillH * 0.5, 9, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#4c79b8';
-    ctx.beginPath();
-    ctx.arc(pillX + pillW - 28, pillY + pillH * 0.5 - 2, 3.2, 0, Math.PI * 2);
+    ctx.arc(pillX + pillW - 26, pillY + pillH * 0.5, 7, 0, Math.PI * 2);
     ctx.fill();
 
     if (alertActive) {
@@ -221,177 +349,169 @@ export function createIPhoneScreenTextures({
       ctx.fillText('!', pillX + 26, pillY + pillH * 0.5 + 1);
     }
 
-    // Signal bars + low red battery
     const rx = W - 128;
     for (let b = 0; b < 4; b++) {
       const bh = 8 + b * 4.5;
-      ctx.fillStyle = b < 3 ? fg : 'rgba(148,163,184,0.45)';
+      ctx.fillStyle = b < 3 ? fg : 'rgba(148,163,184,0.5)';
       ctx.fillRect(rx + b * 7, 56 - bh, 4.5, bh);
     }
     ctx.strokeStyle = fg;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.roundRect(rx + 42, 37, 46, 22, 5);
     ctx.stroke();
-    ctx.fillStyle = fg;
-    ctx.fillRect(rx + 90, 44, 4, 8);
-    ctx.fillStyle = '#ef4444';
-    ctx.fillRect(rx + 45, 40, 12, 16);
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(rx + 46, 41, 22, 14);
 
-    // Bottom iOS Home Indicator
-    ctx.fillStyle = darkBg ? 'rgba(248,250,252,0.75)' : 'rgba(15,23,42,0.55)';
+    ctx.fillStyle = darkBg ? '#e2e8f0' : '#16151d';
     ctx.beginPath();
     ctx.roundRect(W * 0.32, H - 28, W * 0.36, 9, 5);
     ctx.fill();
   };
 
   const blank = makeCanvasTexture(512, 980, (ctx, W, H) => {
+    // Clean Ligne Claire twilight gouache wallpaper
     const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, '#1e293b');
-    grad.addColorStop(0.5, '#334155');
-    grad.addColorStop(1, '#0f172a');
+    grad.addColorStop(0, '#3b2d68');
+    grad.addColorStop(0.6, '#6d4c8c');
+    grad.addColorStop(1, '#c96a98');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
 
-    const rg = ctx.createRadialGradient(W * 0.5, H * 0.36, 20, W * 0.5, H * 0.36, 280);
-    rg.addColorStop(0, 'rgba(148, 197, 255, 0.22)');
-    rg.addColorStop(1, 'rgba(15, 23, 42, 0.0)');
-    ctx.fillStyle = rg;
-    ctx.fillRect(0, 0, W, H);
+    // Crisp comic border inside screen
+    ctx.strokeStyle = '#16151d';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, W - 8, H - 8);
 
     drawStatusBarAndIsland(ctx, W, H, { darkBg: true, alertActive: false });
 
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(241, 245, 249, 0.85)';
+    ctx.fillStyle = '#fef3c7';
     ctx.font = '700 28px "DejaVu Sans", Arial, sans-serif';
     ctx.fillText(dateText, W * 0.5, 165);
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = '800 124px "DejaVu Sans", Arial, sans-serif';
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#16151d';
+    ctx.lineWidth = 8;
+    ctx.font = '800 120px "DejaVu Sans", Arial, sans-serif';
+    ctx.strokeText(timeText, W * 0.5, 275);
     ctx.fillText(timeText, W * 0.5, 275);
 
-    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    // Crisp Ligne Claire cream notification card with black ink outline
+    ctx.fillStyle = '#fffbeb';
+    ctx.strokeStyle = '#16151d';
+    ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.roundRect(34, 620, W - 68, 110, 26);
+    ctx.roundRect(32, 614, W - 64, 118, 22);
     ctx.fill();
-    ctx.fillStyle = '#e2e8f0';
-    ctx.textAlign = 'left';
-    ctx.font = '700 24px "DejaVu Sans", Arial, sans-serif';
-    ctx.fillText(lockSender, 62, 658);
-    ctx.fillStyle = 'rgba(226,232,240,0.78)';
-    ctx.font = '600 21px "DejaVu Sans", Arial, sans-serif';
-    ctx.fillText(lockPreview, 62, 696);
+    ctx.stroke();
 
-    for (const bx of [86, W - 86]) {
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
-      ctx.beginPath(); ctx.arc(bx, H - 108, 34, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 2; ctx.stroke();
-    }
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(80, H - 118, 12, 22);
-    ctx.fillRect(W - 100, H - 117, 28, 19);
+    ctx.fillStyle = '#16151d';
+    ctx.textAlign = 'left';
+    ctx.font = '800 24px "DejaVu Sans", Arial, sans-serif';
+    ctx.fillText(lockSender, 58, 654);
+    ctx.fillStyle = '#334155';
+    ctx.font = '600 22px "DejaVu Sans", Arial, sans-serif';
+    ctx.fillText(lockPreview, 58, 694);
   });
 
   const alert = makeCanvasTexture(512, 980, (ctx, W, H) => {
-    ctx.fillStyle = '#eef2f7';
+    ctx.fillStyle = '#fefce8';
     ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#16151d';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, W - 8, H - 8);
+
     drawStatusBarAndIsland(ctx, W, H, { darkBg: false, alertActive: true });
 
-    ctx.fillStyle = '#dc2626';
+    ctx.fillStyle = '#ef4444';
     ctx.beginPath();
-    ctx.roundRect(28, 102, W - 56, 108, 22);
+    ctx.roundRect(28, 102, W - 56, 108, 20);
     ctx.fill();
-    ctx.strokeStyle = '#111318';
+    ctx.strokeStyle = '#16151d';
     ctx.lineWidth = 5;
     ctx.stroke();
 
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '900 36px "DejaVu Sans", Arial, sans-serif';
+    ctx.font = '900 35px "DejaVu Sans", Arial, sans-serif';
     ctx.fillText(alertBanner, W * 0.5, 158);
 
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.roundRect(28, 232, W - 56, 370, 24);
+    ctx.roundRect(28, 232, W - 56, 370, 22);
     ctx.fill();
-    ctx.strokeStyle = '#cbd5e1';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#16151d';
+    ctx.lineWidth = 5;
     ctx.stroke();
 
-    ctx.fillStyle = '#0f172a';
-    ctx.font = '900 38px "DejaVu Sans", Arial, sans-serif';
+    ctx.fillStyle = '#16151d';
+    ctx.font = '900 36px "DejaVu Sans", Arial, sans-serif';
     ctx.fillText(alertTitle, W * 0.5, 304);
-    ctx.fillStyle = '#b91c1c';
-    ctx.font = '900 42px "DejaVu Sans", Arial, sans-serif';
+    ctx.fillStyle = '#dc2626';
+    ctx.font = '900 40px "DejaVu Sans", Arial, sans-serif';
     ctx.fillText(alertHighlight, W * 0.5, 372);
 
     ctx.fillStyle = '#334155';
-    ctx.font = '700 29px "DejaVu Sans", Arial, sans-serif';
+    ctx.font = '700 28px "DejaVu Sans", Arial, sans-serif';
     ctx.fillText(alertLine1, W * 0.5, 444);
     ctx.fillText(alertLine2, W * 0.5, 496);
     ctx.fillText(alertLine3, W * 0.5, 540);
 
-    ctx.fillStyle = '#cbd5e1';
-    ctx.strokeStyle = '#1e293b';
+    ctx.fillStyle = '#dbeafe';
+    ctx.strokeStyle = '#16151d';
     ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.roundRect(48, 632, W - 96, 255, 18);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = '#dc2626';
-    ctx.beginPath(); ctx.roundRect(66, 650, 94, 34, 8); ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 20px "DejaVu Sans", Arial, sans-serif';
-    ctx.fillText(liveTag, 113, 668);
-
-    ctx.fillStyle = '#64748b';
-    ctx.beginPath(); ctx.arc(W * 0.5, 725, 42, 0, Math.PI * 2); ctx.fill();
-    ctx.fillRect(W * 0.5 - 52, 772, 104, 108);
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath(); ctx.ellipse(W * 0.5 - 15, 722, 8, 11, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(W * 0.5 + 15, 722, 8, 11, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#ef4444';
-    ctx.beginPath(); ctx.arc(W * 0.5 - 15, 722, 4.5, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(W * 0.5 + 15, 722, 4.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(66, 650, 96, 34, 8); ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 19px "DejaVu Sans", Arial, sans-serif';
+    ctx.fillText(liveTag, 114, 668);
   });
 
   return { blank, alert };
 }
 
 /**
- * Reusable First-Person POV Rig:
- * - Rounded space-black iPhone Pro with Dynamic Island & clean non-cracking left hand
- * - Swappable right hand: 'grip_strap' (non-clipping), 'fist' (sprint), 'open_reach' (5-finger reach)
- * - Lower suit/jacket chest & tie visible when pitching camera downward
+ * Reusable Ligne Claire First-Person POV Rig:
+ * - Ribbed jacket cuffs + left wristwatch + flat warm peach comic hands
+ * - Clean graphic smartphone with Dynamic Island
+ * - Swappable right hand ('grip_strap', 'fist', 'open_reach') + optional open left hand
  */
 export function createPOVHorrorRig(phoneTextures, {
-  suitColor = 0x2d3748,
-  cuffColor = 0xf1f5f9,
+  suitColor = 0x2c3242,
+  cuffColor = 0x353c4f,
   tieColor = 0x991b1b,
-  skinColor = 0xeec299,
+  skinColor = 0xf6c391,
+  watch = true,
 } = {}) {
   const rig = new THREE.Group();
   const suitMat = toonMat(suitColor, { steps: 2 });
-  const cuffMat = toonMat(cuffColor, { steps: 2 });
+  const cuffRibMat = toonMat(0xffffff, { map: getRibbedCuffTexture(suitColor), steps: 1 });
+  const shirtMat = toonMat(cuffColor, { steps: 2 });
   const tieMat = toonMat(tieColor, { steps: 2 });
-  const skinMat = toonMat(skinColor, { steps: 2 });
-  const titaniumMat = toonMat(0x1b2029, { steps: 2 });
-  const rimMat = toonMat(0x3a4354, { steps: 2 });
+  const skinMat = toonMat(skinColor, { steps: 1 }); // Flat Ligne Claire skin!
+  const titaniumMat = toonMat(0x232733, { steps: 2 });
+  const rimMat = toonMat(0x475569, { steps: 2 });
 
-  const chest = outlinedMesh(new THREE.BoxGeometry(0.62, 0.48, 0.26), suitMat, { outline: 0.02, outlineColor: POV_INK });
+  const chest = outlinedMesh(new THREE.BoxGeometry(0.62, 0.48, 0.26), suitMat, { outline: 0.02, outlineColor: POV_INK, inkGroup: 'pov_chest' });
   chest.position.set(0, -0.62, -0.22);
   rig.add(chest);
 
-  const shirtV = outlinedMesh(new THREE.BoxGeometry(0.18, 0.28, 0.04), cuffMat, { outline: 0.012, outlineColor: POV_INK });
+  const shirtV = outlinedMesh(new THREE.BoxGeometry(0.18, 0.28, 0.04), shirtMat, { outline: 0.012, outlineColor: POV_INK, inkGroup: 'pov_shirt' });
   shirtV.position.set(0, -0.46, -0.09);
   rig.add(shirtV);
 
-  const tie = outlinedMesh(new THREE.BoxGeometry(0.065, 0.24, 0.045), tieMat, { outline: 0.01, outlineColor: POV_INK });
+  const tie = outlinedMesh(new THREE.BoxGeometry(0.065, 0.24, 0.045), tieMat, { outline: 0.01, outlineColor: POV_INK, inkGroup: 'pov_tie' });
   tie.position.set(0, -0.48, -0.08);
   rig.add(tie);
 
-  // LEFT ARM + IPHONE PRO WITH DYNAMIC ISLAND
+  // LEFT ARM + PHONE CRADLE
   const leftArmPivot = new THREE.Group();
   leftArmPivot.position.set(-0.42, -0.60, -0.10);
   rig.add(leftArmPivot);
@@ -413,104 +533,110 @@ export function createPOVHorrorRig(phoneTextures, {
     bevelThickness: 0.0022,
   });
   chassisGeo.translate(0, 0, -0.0055);
-  phoneGroup.add(outlinedMesh(chassisGeo, titaniumMat, { outline: 0.007, outlineColor: POV_INK }));
+  phoneGroup.add(outlinedMesh(chassisGeo, titaniumMat, { outline: 0.007, outlineColor: POV_INK, inkGroup: 'pov_phone_body' }));
 
-  const volUp = outlinedMesh(new THREE.BoxGeometry(0.004, 0.022, 0.005), rimMat, { outline: 0.002, outlineColor: POV_INK });
+  const volUp = outlinedMesh(new THREE.BoxGeometry(0.004, 0.022, 0.005), rimMat, { outline: 0.002, outlineColor: POV_INK, inkGroup: 'pov_phone_body' });
   volUp.position.set(-phW * 0.5 - 0.003, 0.052, 0);
-  const volDn = outlinedMesh(new THREE.BoxGeometry(0.004, 0.022, 0.005), rimMat, { outline: 0.002, outlineColor: POV_INK });
+  const volDn = outlinedMesh(new THREE.BoxGeometry(0.004, 0.022, 0.005), rimMat, { outline: 0.002, outlineColor: POV_INK, inkGroup: 'pov_phone_body' });
   volDn.position.set(-phW * 0.5 - 0.003, 0.022, 0);
-  const pwrBtn = outlinedMesh(new THREE.BoxGeometry(0.004, 0.032, 0.005), rimMat, { outline: 0.002, outlineColor: POV_INK });
+  const pwrBtn = outlinedMesh(new THREE.BoxGeometry(0.004, 0.032, 0.005), rimMat, { outline: 0.002, outlineColor: POV_INK, inkGroup: 'pov_phone_body' });
   pwrBtn.position.set(phW * 0.5 + 0.003, 0.038, 0);
   phoneGroup.add(volUp, volDn, pwrBtn);
 
   const screenMat = new THREE.MeshBasicMaterial({ map: phoneTextures.blank });
   const screenMesh = new THREE.Mesh(makeRoundedPlaneGeometry(phW - 0.012, phH - 0.012, phR - 0.005), screenMat);
   screenMesh.position.z = 0.0085;
+  screenMesh.userData.inkGroup = 'pov_phone_screen';
   phoneGroup.add(screenMesh);
 
-  // Clean artifact-free left hand cradling iPhone
   const phoneHandGrp = new THREE.Group();
   phoneGroup.add(phoneHandGrp);
 
-  const lPalm = outlinedMesh(new THREE.SphereGeometry(0.044, 14, 12), skinMat, { outline: 0.0055, outlineColor: POV_INK });
+  const lPalm = outlinedMesh(new THREE.SphereGeometry(0.044, 14, 12), skinMat, { outline: 0.0055, outlineColor: POV_INK, inkGroup: 'pov_lhand_palm' });
   lPalm.scale.set(0.88, 1.22, 0.62);
   lPalm.position.set(-0.072, -0.064, -0.016);
   lPalm.rotation.set(0.10, 0.18, 0.22);
   phoneHandGrp.add(lPalm);
 
-  const lThumb = outlinedMesh(new THREE.CapsuleGeometry(0.0135, 0.038, 8, 12), skinMat, { outline: 0.005, outlineColor: POV_INK });
+  const lThumb = outlinedMesh(new THREE.CapsuleGeometry(0.0135, 0.038, 8, 12), skinMat, { outline: 0.005, outlineColor: POV_INK, inkGroup: 'pov_lhand_thumb' });
   lThumb.position.set(-0.076, -0.018, 0.011);
   lThumb.rotation.set(0.12, 0.10, -0.32);
   phoneHandGrp.add(lThumb);
 
   for (let i = 0; i < 3; i++) {
-    const fTip = outlinedMesh(new THREE.CapsuleGeometry(0.011, 0.022, 8, 10), skinMat, { outline: 0.0048, outlineColor: POV_INK });
+    const fTip = outlinedMesh(new THREE.CapsuleGeometry(0.011, 0.022, 8, 10), skinMat, { outline: 0.0048, outlineColor: POV_INK, inkGroup: `pov_lhand_tip${i}` });
     fTip.position.set(phW * 0.5 + 0.002, -0.016 - i * 0.026, 0.005);
     fTip.rotation.set(0.0, 0.0, Math.PI * 0.46);
     phoneHandGrp.add(fTip);
   }
 
-  const lWrist = outlinedMesh(new THREE.CylinderGeometry(0.028, 0.032, 0.046, 12), skinMat, { outline: 0.0055, outlineColor: POV_INK });
+  const lWrist = outlinedMesh(new THREE.CylinderGeometry(0.029, 0.033, 0.048, 14), skinMat, { outline: 0.0055, outlineColor: POV_INK, inkGroup: 'pov_lhand_palm' });
   lWrist.position.set(-0.092, -0.115, -0.014);
   lWrist.rotation.set(0.14, 0, -0.52);
   phoneHandGrp.add(lWrist);
 
-  const lCuff = outlinedMesh(new THREE.CylinderGeometry(0.037, 0.041, 0.040, 12), cuffMat, { outline: 0.0065, outlineColor: POV_INK });
-  lCuff.position.set(-0.114, -0.148, -0.010);
+  if (watch !== false) {
+    const wMesh = createWristwatch('pov_lwatch');
+    wMesh.position.set(-0.101, -0.130, -0.012);
+    wMesh.rotation.set(0.15, 0, -0.54);
+    phoneHandGrp.add(wMesh);
+  }
+
+  const lCuff = outlinedMesh(new THREE.CylinderGeometry(0.040, 0.045, 0.046, 16), cuffRibMat, { outline: 0.0065, outlineColor: POV_INK, inkGroup: 'pov_lcuff' });
+  lCuff.position.set(-0.118, -0.154, -0.010);
   lCuff.rotation.set(0.16, 0, -0.55);
   phoneHandGrp.add(lCuff);
 
-  const lSleeve = outlinedMesh(new THREE.CylinderGeometry(0.045, 0.062, 0.36, 12), suitMat, { outline: 0.009, outlineColor: POV_INK });
-  lSleeve.position.set(-0.222, -0.302, 0.028);
+  const lSleeve = outlinedMesh(new THREE.CylinderGeometry(0.048, 0.066, 0.38, 16), suitMat, { outline: 0.009, outlineColor: POV_INK, inkGroup: 'pov_lsleeve' });
+  lSleeve.position.set(-0.226, -0.308, 0.028);
   lSleeve.rotation.set(0.20, 0, -0.55);
   phoneHandGrp.add(lSleeve);
 
-  // RIGHT ARM (Grip Strap / Fist / Open Reach)
+  // RIGHT ARM (Grip Strap / Fist / Open Reach) with Ribbed Cuff
   const rightArmPivot = new THREE.Group();
   rightArmPivot.position.set(0.36, -0.46, -0.10);
   rig.add(rightArmPivot);
 
-  const rSleeve = outlinedMesh(new THREE.CylinderGeometry(0.048, 0.068, 0.52, 12), suitMat, { outline: 0.011, outlineColor: POV_INK });
+  const rSleeve = outlinedMesh(new THREE.CylinderGeometry(0.050, 0.070, 0.52, 16), suitMat, { outline: 0.011, outlineColor: POV_INK, inkGroup: 'pov_rsleeve' });
   rSleeve.position.set(-0.04, 0.36, -0.24);
   rSleeve.rotation.set(0.34, 0, 0.32);
   rightArmPivot.add(rSleeve);
 
-  const rCuff = outlinedMesh(new THREE.CylinderGeometry(0.042, 0.048, 0.048, 12), cuffMat, { outline: 0.008, outlineColor: POV_INK });
+  const rCuff = outlinedMesh(new THREE.CylinderGeometry(0.044, 0.050, 0.050, 16), cuffRibMat, { outline: 0.008, outlineColor: POV_INK, inkGroup: 'pov_rcuff' });
   rCuff.position.set(-0.125, 0.62, -0.33);
   rCuff.rotation.set(0.34, 0, 0.32);
   rightArmPivot.add(rCuff);
 
-  const rHandGrip = createSculptedHand3D(skinMat, 'grip_strap', 1.05);
+  const rHandGrip = createSculptedHand3D(skinMat, 'grip_strap', 1.05, 'pov_rgrip');
   rHandGrip.position.set(-0.155, 0.69, -0.36);
   rHandGrip.rotation.set(0.12, -0.18, 0.22);
   rightArmPivot.add(rHandGrip);
 
-  const rHandFist = createSculptedHand3D(skinMat, 'fist', 1.04);
+  const rHandFist = createSculptedHand3D(skinMat, 'fist', 1.04, 'pov_rfist');
   rHandFist.position.set(-0.155, 0.69, -0.36);
   rHandFist.rotation.set(0.32, -0.20, 0.25);
   rHandFist.visible = false;
   rightArmPivot.add(rHandFist);
 
-  const rHandOpen = createSculptedHand3D(skinMat, 'open_reach', 1.12);
+  const rHandOpen = createSculptedHand3D(skinMat, 'open_reach', 1.14, 'pov_ropen');
   rHandOpen.position.set(-0.155, 0.69, -0.36);
   rHandOpen.rotation.set(0.25, -0.25, 0.22);
   rHandOpen.visible = false;
   rightArmPivot.add(rHandOpen);
 
-  // Non-clipping strap ring positioned cleanly ABOVE gripping fist
   const heldStrapGroup = new THREE.Group();
   heldStrapGroup.position.set(-0.160, 0.775, -0.365);
   const heldStrapRing = outlinedMesh(
     new THREE.TorusGeometry(0.078, 0.015, 8, 22),
     toonMat(0xe5e7eb, { steps: 2 }),
-    { outline: 0.008, outlineColor: POV_INK }
+    { outline: 0.008, outlineColor: POV_INK, inkGroup: 'pov_strap_ring' }
   );
   heldStrapRing.rotation.set(0.06, -0.22, 0.14);
   heldStrapGroup.add(heldStrapRing);
   const heldStrapCord = outlinedMesh(
     new THREE.BoxGeometry(0.020, 0.38, 0.012),
     toonMat(0xd1d5db, { steps: 2 }),
-    { outline: 0.007, outlineColor: POV_INK }
+    { outline: 0.007, outlineColor: POV_INK, inkGroup: 'pov_strap_cord' }
   );
   heldStrapCord.position.set(-0.01, 0.25, 0);
   heldStrapGroup.add(heldStrapCord);
@@ -522,9 +648,6 @@ export function createPOVHorrorRig(phoneTextures, {
     rHandOpen.visible = pose === 'open_reach';
   };
 
-  /**
-   * Standard deterministic POV arm choreographer across any POV horror setting.
-   */
   const applyArmMode = (armMode, u, localTime, globalTime, {
     phoneAlert = false,
     phoneAlreadyUp = false,
@@ -567,7 +690,6 @@ export function createPOVHorrorRig(phoneTextures, {
       phoneGroup.position.set(0.11, 0.22, -0.54);
       phoneGroup.rotation.set(-0.18, 0.28, 0.16);
     } else if (armMode === 'idle') {
-      // Default POV hands (matches the reference frame): phone cradled low-left, relaxed fist low-right.
       const breathe = Math.sin(globalTime * 1.7) * 0.006;
       rightArmPivot.visible = true;
       heldStrapGroup.visible = false;
@@ -589,7 +711,7 @@ export function createPOVHorrorRig(phoneTextures, {
       phoneGroup.rotation.set(-0.16, 0.24, 0.14);
     } else if (armMode === 'reach_hand') {
       const reachU = smoothRange(0.18, 0.85, u);
-      const tremble = Math.sin(globalTime * 22.0) * 0.006;
+      const tremble = Math.sin(globalTime * 22.0) * 0.005;
       rightArmPivot.visible = true;
       heldStrapGroup.visible = false;
       setRightHandPose('open_reach');
@@ -611,6 +733,9 @@ export function createPOVHorrorRig(phoneTextures, {
     screenMat,
     heldStrapRing: heldStrapGroup,
     body: { chest, shirtV, tie },
+    skinMat,
+    suitMat,
+    cuffRibMat,
     setPhoneAlert(isAlert) {
       screenMat.map = isAlert ? phoneTextures.alert : phoneTextures.blank;
     },

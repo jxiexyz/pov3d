@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ToonKit 3D Cel-Shaded Explainer Render CLI
+# POV3D — Ligne Claire + Convex Fisheye Render CLI
 # Usage:
 #   bash make.sh <episode-slug> stills [frames] [fps] [WxH]
 #   bash make.sh <episode-slug> full   [frames] [fps] [WxH]
@@ -15,6 +15,13 @@ SIZE="${5:-720x1280}"
 W="${SIZE%x*}"
 H="${SIZE#*x}"
 PORT="${PORT:-5176}"
+STARTED_VITE_PID=""
+cleanup() {
+  if [[ -n "$STARTED_VITE_PID" ]]; then
+    kill "$STARTED_VITE_PID" 2>/dev/null || true
+  fi
+}
+trap cleanup EXIT
 
 if curl -sf -o /dev/null "http://127.0.0.1:$PORT/render/"; then
   if ! curl -sf "http://127.0.0.1:$PORT/render/episode-frame.js" | grep -q '__meta'; then
@@ -22,10 +29,11 @@ if curl -sf -o /dev/null "http://127.0.0.1:$PORT/render/"; then
     exit 1
   fi
 else
-  nohup npx vite --host 127.0.0.1 --port "$PORT" --strictPort > vite.log 2>&1 &
+  npx vite --host 127.0.0.1 --port "$PORT" --strictPort < /dev/null > vite.log 2>&1 &
+  STARTED_VITE_PID=$!
   for _ in $(seq 1 40); do
     curl -sf -o /dev/null "http://127.0.0.1:$PORT/render/" && break
-    sleep 0.5
+    sleep 0.4
   done
 fi
 
@@ -57,25 +65,29 @@ if [ "$MODE" = "full" ]; then
   SFX_WAV="out/${EPISODE}-sfx.wav"
   OUT_MP4="out/${EPISODE}.mp4"
   VOICE_FILE="episodes/${EPISODE}/voice.mp3"
+  FRAME_PATTERN="frames/f%04d.png"
+  [ -f frames/f0000.jpg ] && FRAME_PATTERN="frames/f%04d.jpg"
 
   node render/render-sfx.mjs --episode "$EPISODE" --out "$SFX_WAV"
 
   if [ -f "$VOICE_FILE" ]; then
     echo "Muxing VO ($VOICE_FILE) + SFX ($SFX_WAV)..."
     ffmpeg -y -v error \
-      -framerate "$FPS" -i frames/f%04d.png \
+      -framerate "$FPS" -i "$FRAME_PATTERN" \
       -i "$VOICE_FILE" \
       -i "$SFX_WAV" \
       -filter_complex "[1:a]aresample=44100,volume=1.15[vo];[2:a]aresample=44100,volume=0.80[sfx];[vo][sfx]amix=inputs=2:duration=first:dropout_transition=2,alimiter=limit=0.95[aout]" \
       -map 0:v:0 -map "[aout]" \
-      -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p \
+      -c:v libx264 -profile:v main -preset veryfast -crf 18 -pix_fmt yuv420p \
+      -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
       -c:a aac -b:a 192k -shortest \
       -movflags +faststart "$OUT_MP4"
   else
     ffmpeg -y -v error \
-      -framerate "$FPS" -i frames/f%04d.png \
+      -framerate "$FPS" -i "$FRAME_PATTERN" \
       -i "$SFX_WAV" \
-      -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p \
+      -c:v libx264 -profile:v main -preset veryfast -crf 18 -pix_fmt yuv420p \
+      -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
       -c:a aac -b:a 160k -shortest \
       -movflags +faststart "$OUT_MP4"
   fi

@@ -2,13 +2,18 @@ import * as THREE from 'three';
 import { makeRng } from '../core/noise.js';
 
 /**
- * Deterministic procedural canvas textures for toon environments.
- * Flat-shaded, low-noise, outline-friendly patterns (wood planks, tiles, brick,
- * grass, asphalt, building facades with lit windows, posters, books...).
- * Cached by key so environments can share GPU textures.
+ * LIGNE CLAIRE PROCEDURAL CANVAS TEXTURES
+ *
+ * Flat gouache local colors + crisp dark India-ink (`#181722`) hand-drawn linework:
+ *  - `grass`: warm sage-meadow green + comic `M`-shaped grass tufts & ink ticks
+ *  - `sand` / `dirtPath`: warm terracotta-ochre path + short horizontal ink ground strokes & outlined pebbles
+ *  - `treeBark`: warm chestnut-terracotta trunk + vertical comic bark ink strokes
+ *  - `woodPlanks`, `tiles`, `brick`, `stone`, `pavers`, `wallpaper`, `facade`: zero noisy pixel static,
+ *    pure clean Franco-Belgian pen-and-ink line clarity!
  */
 
 const cache = new Map();
+const INK_HEX = '#181722';
 
 const hex = (n) => `#${(n >>> 0).toString(16).padStart(6, '0')}`;
 function shade(color, amt) {
@@ -26,6 +31,8 @@ function canvasTex(key, w, h, draw, { repeat = [1, 1], nearest = false } = {}) {
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d');
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
   draw(ctx, w, h);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -43,79 +50,109 @@ function canvasTex(key, w, h, draw, { repeat = [1, 1], nearest = false } = {}) {
 }
 
 export const TEX = {
-  woodPlanks(base = 0xb7835a, repeat = [2, 2]) {
-    return canvasTex(`wood${base}`, 256, 256, (ctx, W, H) => {
+  woodPlanks(base = 0xc69264, repeat = [2, 2]) {
+    return canvasTex(`lc_wood${base}`, 256, 256, (ctx, W, H) => {
       const rng = makeRng(base % 997);
       const rows = 4;
       const rh = H / rows;
       for (let r = 0; r < rows; r++) {
         const offset = (r % 2) * W * 0.5;
         for (let x = -W; x < W * 2; x += W * 0.5) {
-          ctx.fillStyle = shade(base, (rng() - 0.5) * 0.08);
+          ctx.fillStyle = shade(base, (rng() - 0.5) * 0.04);
           ctx.fillRect(x + offset, r * rh, W * 0.5, rh);
-          // subtle grain streaks
-          ctx.strokeStyle = shade(base, -0.06);
-          ctx.globalAlpha = 0.35;
-          ctx.lineWidth = 1;
-          for (let g = 0; g < 3; g++) {
-            const gy = r * rh + rh * (0.25 + g * 0.25) + (rng() - 0.5) * 4;
-            ctx.beginPath();
-            ctx.moveTo(x + offset + 6, gy);
-            ctx.lineTo(x + offset + W * 0.5 - 6, gy + (rng() - 0.5) * 3);
-            ctx.stroke();
-          }
-          ctx.globalAlpha = 1;
-          ctx.fillStyle = shade(base, -0.2);
-          ctx.fillRect(x + offset, r * rh, 2, rh);
+          // Minimal comic wood grain ink stroke
+          ctx.strokeStyle = shade(base, -0.16);
+          ctx.lineWidth = 2;
+          const gy = r * rh + rh * (0.38 + rng() * 0.24);
+          ctx.beginPath();
+          ctx.moveTo(x + offset + 18, gy);
+          ctx.quadraticCurveTo(x + offset + W * 0.25, gy + (rng() - 0.5) * 5, x + offset + W * 0.5 - 18, gy);
+          ctx.stroke();
+
+          ctx.strokeStyle = INK_HEX;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(x + offset, r * rh);
+          ctx.lineTo(x + offset, (r + 1) * rh);
+          ctx.stroke();
         }
-        ctx.fillStyle = shade(base, -0.22);
-        ctx.fillRect(0, r * rh, W, 2);
+        ctx.strokeStyle = INK_HEX;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, r * rh);
+        ctx.lineTo(W, r * rh);
+        ctx.stroke();
       }
     }, { repeat });
   },
 
-  tiles(base = 0xe5e7eb, grout = 0xa3a9b3, repeat = [4, 4], count = 4) {
-    return canvasTex(`tiles${base}-${grout}-${count}`, 256, 256, (ctx, W, H) => {
-      ctx.fillStyle = hex(grout);
+  treeBark(base = 0xa8643e, repeat = [1, 1]) {
+    return canvasTex(`lc_bark${base}`, 128, 256, (ctx, W, H) => {
+      ctx.fillStyle = hex(base);
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = shade(base, -0.07);
+      ctx.fillRect(W * 0.62, 0, W * 0.38, H);
+      const rng = makeRng(base % 911);
+      ctx.strokeStyle = INK_HEX;
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 9; i++) {
+        const x = 14 + rng() * (W - 28);
+        const y = 16 + rng() * (H - 64);
+        const len = 26 + rng() * 44;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x + (rng() - 0.5) * 6, y + len * 0.5, x, y + len);
+        ctx.stroke();
+      }
+    }, { repeat });
+  },
+
+  tiles(base = 0xedf1f5, grout = 0x94a3b8, repeat = [4, 4], count = 4) {
+    return canvasTex(`lc_tiles${base}-${grout}-${count}`, 256, 256, (ctx, W, H) => {
+      ctx.fillStyle = hex(base);
       ctx.fillRect(0, 0, W, H);
       const s = W / count;
       const rng = makeRng(base % 991);
       for (let y = 0; y < count; y++) {
         for (let x = 0; x < count; x++) {
-          ctx.fillStyle = shade(base, (rng() - 0.5) * 0.04);
-          ctx.fillRect(x * s + 2, y * s + 2, s - 4, s - 4);
-          ctx.fillStyle = 'rgba(255,255,255,0.18)';
-          ctx.fillRect(x * s + 4, y * s + 4, s * 0.35, 3);
+          ctx.fillStyle = shade(base, (rng() - 0.5) * 0.025);
+          ctx.fillRect(x * s, y * s, s, s);
+          ctx.strokeStyle = INK_HEX;
+          ctx.globalAlpha = 0.55;
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(x * s, y * s, s, s);
+          ctx.globalAlpha = 1;
         }
       }
     }, { repeat });
   },
 
-  checker(a = 0xf1f5f9, b = 0x334155, repeat = [4, 4]) {
-    return canvasTex(`checker${a}-${b}`, 128, 128, (ctx, W, H) => {
+  checker(a = 0xf8fafc, b = 0x3b4254, repeat = [4, 4]) {
+    return canvasTex(`lc_checker${a}-${b}`, 128, 128, (ctx, W, H) => {
       for (let y = 0; y < 2; y++) {
         for (let x = 0; x < 2; x++) {
           ctx.fillStyle = hex((x + y) % 2 ? b : a);
-          ctx.fillRect(x * W / 2, y * H / 2, W / 2, H / 2);
+          ctx.fillRect((x * W) / 2, (y * H) / 2, W / 2, H / 2);
+          ctx.strokeStyle = INK_HEX;
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect((x * W) / 2, (y * H) / 2, W / 2, H / 2);
         }
       }
     }, { repeat });
   },
 
-  carpet(base = 0x7c6a9a, repeat = [2, 2]) {
-    return canvasTex(`carpet${base}`, 128, 128, (ctx, W, H) => {
+  carpet(base = 0x8b74ad, repeat = [2, 2]) {
+    return canvasTex(`lc_carpet${base}`, 128, 128, (ctx, W, H) => {
       ctx.fillStyle = hex(base);
       ctx.fillRect(0, 0, W, H);
-      const rng = makeRng(base % 977);
-      for (let i = 0; i < 380; i++) {
-        ctx.fillStyle = shade(base, (rng() - 0.5) * 0.08);
-        ctx.fillRect(rng() * W, rng() * H, 2, 2);
-      }
+      ctx.strokeStyle = shade(base, -0.12);
+      ctx.lineWidth = 3;
+      ctx.strokeRect(6, 6, W - 12, H - 12);
     }, { repeat });
   },
 
-  wallpaper(base = 0xf1e6d6, accent = 0xe2d2bb, style = 'stripe', repeat = [3, 1]) {
-    return canvasTex(`wallpaper${base}-${accent}-${style}`, 256, 256, (ctx, W, H) => {
+  wallpaper(base = 0xf5ebd9, accent = 0xe7d7be, style = 'stripe', repeat = [3, 1]) {
+    return canvasTex(`lc_wallpaper${base}-${accent}-${style}`, 256, 256, (ctx, W, H) => {
       ctx.fillStyle = hex(base);
       ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = hex(accent);
@@ -129,18 +166,27 @@ export const TEX = {
         }
       } else if (style === 'wainscot') {
         ctx.fillRect(0, H * 0.62, W, H * 0.38);
-        ctx.fillStyle = shade(accent, -0.15);
-        ctx.fillRect(0, H * 0.62, W, 6);
-        for (let x = 16; x < W; x += 64) ctx.fillRect(x, H * 0.68, 2, H * 0.28);
+        ctx.strokeStyle = INK_HEX;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(0, H * 0.62);
+        ctx.lineTo(W, H * 0.62);
+        ctx.stroke();
+        ctx.lineWidth = 2.5;
+        for (let x = 18; x < W; x += 64) {
+          ctx.strokeRect(x, H * 0.67, 42, H * 0.27);
+        }
       } else if (style === 'grid') {
-        for (let x = 0; x < W; x += 64) ctx.fillRect(x, 0, 2, H);
-        for (let y = 0; y < H; y += 64) ctx.fillRect(0, y, W, 2);
+        ctx.strokeStyle = shade(accent, -0.08);
+        ctx.lineWidth = 2;
+        for (let x = 0; x < W; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+        for (let y = 0; y < H; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
       }
     }, { repeat });
   },
 
-  brick(base = 0xa4513a, mortar = 0xd6c7b4, repeat = [3, 3]) {
-    return canvasTex(`brick${base}-${mortar}`, 256, 256, (ctx, W, H) => {
+  brick(base = 0xb86248, mortar = 0xe7dac7, repeat = [3, 3]) {
+    return canvasTex(`lc_brick${base}-${mortar}`, 256, 256, (ctx, W, H) => {
       ctx.fillStyle = hex(mortar);
       ctx.fillRect(0, 0, W, H);
       const rows = 8;
@@ -150,16 +196,19 @@ export const TEX = {
       for (let r = 0; r < rows; r++) {
         const off = (r % 2) * bw * 0.5;
         for (let x = -bw; x < W + bw; x += bw) {
-          ctx.fillStyle = shade(base, (rng() - 0.5) * 0.12);
+          ctx.fillStyle = shade(base, (rng() - 0.5) * 0.06);
           ctx.fillRect(x + off + 2, r * bh + 2, bw - 4, bh - 4);
+          ctx.strokeStyle = INK_HEX;
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(x + off + 2, r * bh + 2, bw - 4, bh - 4);
         }
       }
     }, { repeat });
   },
 
-  stone(base = 0x8b8f98, repeat = [3, 3]) {
-    return canvasTex(`stone${base}`, 256, 256, (ctx, W, H) => {
-      ctx.fillStyle = shade(base, -0.18);
+  stone(base = 0x9496a1, repeat = [3, 3]) {
+    return canvasTex(`lc_stone${base}`, 256, 256, (ctx, W, H) => {
+      ctx.fillStyle = shade(base, -0.10);
       ctx.fillRect(0, 0, W, H);
       const rng = makeRng(base % 971);
       const rows = 5;
@@ -167,132 +216,179 @@ export const TEX = {
       for (let r = 0; r < rows; r++) {
         let x = -(rng() * 40);
         while (x < W) {
-          const bw = 50 + rng() * 50;
-          ctx.fillStyle = shade(base, (rng() - 0.5) * 0.12);
+          const bw = 54 + rng() * 46;
+          ctx.fillStyle = shade(base, (rng() - 0.5) * 0.06);
+          ctx.strokeStyle = INK_HEX;
+          ctx.lineWidth = 3;
           ctx.beginPath();
           ctx.roundRect(x + 3, r * bh + 3, bw - 6, bh - 6, 8);
           ctx.fill();
+          ctx.stroke();
           x += bw;
         }
       }
     }, { repeat });
   },
 
-  concrete(base = 0x9ca3af, repeat = [3, 3]) {
-    return canvasTex(`concrete${base}`, 256, 256, (ctx, W, H) => {
+  concrete(base = 0xa8b0ba, repeat = [3, 3]) {
+    return canvasTex(`lc_concrete${base}`, 256, 256, (ctx, W, H) => {
       ctx.fillStyle = hex(base);
       ctx.fillRect(0, 0, W, H);
-      const rng = makeRng(base % 967);
-      for (let i = 0; i < 90; i++) {
-        ctx.fillStyle = shade(base, (rng() - 0.5) * 0.06);
-        const r = 4 + rng() * 18;
-        ctx.beginPath(); ctx.arc(rng() * W, rng() * H, r, 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.strokeStyle = shade(base, -0.12);
-      ctx.lineWidth = 2;
-      ctx.strokeRect(1, 1, W - 2, H - 2);
+      ctx.strokeStyle = INK_HEX;
+      ctx.globalAlpha = 0.45;
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(1.5, 1.5, W - 3, H - 3);
+      ctx.globalAlpha = 1;
     }, { repeat });
   },
 
-  asphalt(base = 0x3a3f47, repeat = [2, 8]) {
-    return canvasTex(`asphalt${base}`, 256, 256, (ctx, W, H) => {
+  asphalt(base = 0x434956, repeat = [2, 8]) {
+    return canvasTex(`lc_asphalt${base}`, 256, 256, (ctx, W, H) => {
       ctx.fillStyle = hex(base);
       ctx.fillRect(0, 0, W, H);
       const rng = makeRng(base % 953);
-      for (let i = 0; i < 600; i++) {
-        ctx.fillStyle = shade(base, (rng() - 0.5) * 0.1);
-        ctx.fillRect(rng() * W, rng() * H, 2, 2);
+      ctx.strokeStyle = shade(base, -0.12);
+      ctx.lineWidth = 2.5;
+      for (let i = 0; i < 14; i++) {
+        const x = rng() * (W - 30);
+        const y = rng() * H;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + 12 + rng() * 14, y);
+        ctx.stroke();
       }
     }, { repeat });
   },
 
-  pavers(base = 0xb8b2a7, repeat = [4, 4]) {
-    return canvasTex(`pavers${base}`, 256, 256, (ctx, W, H) => {
-      ctx.fillStyle = shade(base, -0.2);
+  pavers(base = 0xc7bfb2, repeat = [4, 4]) {
+    return canvasTex(`lc_pavers${base}`, 256, 256, (ctx, W, H) => {
+      ctx.fillStyle = hex(base);
       ctx.fillRect(0, 0, W, H);
       const rng = makeRng(base % 947);
       const s = W / 4;
       for (let y = 0; y < 4; y++) {
         for (let x = 0; x < 4; x++) {
-          ctx.fillStyle = shade(base, (rng() - 0.5) * 0.08);
-          ctx.fillRect(x * s + 3, y * s + 3, s - 6, s - 6);
+          ctx.fillStyle = shade(base, (rng() - 0.5) * 0.04);
+          ctx.fillRect(x * s + 2, y * s + 2, s - 4, s - 4);
+          ctx.strokeStyle = INK_HEX;
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(x * s + 2, y * s + 2, s - 4, s - 4);
         }
       }
     }, { repeat });
   },
 
-  grass(base = 0x5fa04e, repeat = [8, 8]) {
-    return canvasTex(`grass${base}`, 256, 256, (ctx, W, H) => {
+  /**
+   * Ligne Claire Meadow Grass: flat warm sage-olive green + crisp hand-inked `M` grass tufts!
+   */
+  grass(base = 0x6c9a56, repeat = [8, 8]) {
+    return canvasTex(`lc_grass${base}`, 256, 256, (ctx, W, H) => {
       ctx.fillStyle = hex(base);
       ctx.fillRect(0, 0, W, H);
       const rng = makeRng(base % 941);
-      for (let i = 0; i < 260; i++) {
-        const x = rng() * W;
-        const y = rng() * H;
-        ctx.strokeStyle = shade(base, (rng() - 0.3) * 0.16);
-        ctx.lineWidth = 2;
+      ctx.strokeStyle = INK_HEX;
+      // Hand-drawn comic M-tufts matching reference illustration!
+      for (let i = 0; i < 18; i++) {
+        const x = 18 + rng() * (W - 36);
+        const y = 20 + rng() * (H - 32);
+        const s = 0.75 + rng() * 0.55;
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(x - 10 * s, y);
+        ctx.lineTo(x - 6 * s, y - 10 * s);
+        ctx.lineTo(x - 1 * s, y - 3 * s);
+        ctx.lineTo(x + 2 * s, y - 12 * s);
+        ctx.lineTo(x + 6 * s, y - 3 * s);
+        ctx.lineTo(x + 10 * s, y - 9 * s);
+        ctx.lineTo(x + 12 * s, y);
+        ctx.stroke();
+      }
+      // Tiny comic ink ticks
+      ctx.lineWidth = 2.2;
+      for (let i = 0; i < 24; i++) {
+        const x = 10 + rng() * (W - 20);
+        const y = 10 + rng() * (H - 20);
         ctx.beginPath();
         ctx.moveTo(x, y);
-        ctx.lineTo(x + (rng() - 0.5) * 4, y - 6 - rng() * 6);
+        ctx.lineTo(x + (rng() - 0.5) * 4, y - 5);
         ctx.stroke();
       }
     }, { repeat });
   },
 
-  sand(base = 0xe8d3a2, repeat = [8, 8]) {
-    return canvasTex(`sand${base}`, 256, 256, (ctx, W, H) => {
+  /**
+   * Ligne Claire Dirt / Sand Path: warm terracotta-ochre + crisp ink ground strokes & outlined pebbles!
+   */
+  sand(base = 0xc98a63, repeat = [8, 8]) {
+    return canvasTex(`lc_sand${base}`, 256, 256, (ctx, W, H) => {
       ctx.fillStyle = hex(base);
       ctx.fillRect(0, 0, W, H);
       const rng = makeRng(base % 937);
-      ctx.strokeStyle = shade(base, -0.05);
-      ctx.lineWidth = 2;
-      for (let y = 10; y < H; y += 22) {
+      // Short comic horizontal ground ink dashes (exact match to reference path!)
+      ctx.strokeStyle = INK_HEX;
+      ctx.lineWidth = 2.8;
+      for (let i = 0; i < 22; i++) {
+        const x = 14 + rng() * (W - 44);
+        const y = 12 + rng() * (H - 24);
+        const len = 10 + rng() * 20;
         ctx.beginPath();
-        for (let x = 0; x <= W; x += 16) ctx.lineTo(x, y + Math.sin(x * 0.05 + y) * 3);
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x + len * 0.5, y - 1.5, x + len, y);
         ctx.stroke();
       }
-      for (let i = 0; i < 300; i++) {
-        ctx.fillStyle = shade(base, (rng() - 0.5) * 0.12);
-        ctx.fillRect(rng() * W, rng() * H, 1.5, 1.5);
+      // Outlined comic pebbles
+      for (let i = 0; i < 7; i++) {
+        const px = 20 + rng() * (W - 40);
+        const py = 20 + rng() * (H - 40);
+        const rx = 5 + rng() * 6;
+        const ry = 3 + rng() * 3.5;
+        ctx.fillStyle = shade(base, -0.08);
+        ctx.strokeStyle = INK_HEX;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(px, py, rx, ry, (rng() - 0.5) * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
       }
     }, { repeat });
   },
 
-  metalPanel(base = 0x5b6576, repeat = [2, 2]) {
-    return canvasTex(`metal${base}`, 256, 256, (ctx, W, H) => {
+  metalPanel(base = 0x6b7688, repeat = [2, 2]) {
+    return canvasTex(`lc_metal${base}`, 256, 256, (ctx, W, H) => {
       ctx.fillStyle = hex(base);
       ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = shade(base, -0.18);
-      ctx.lineWidth = 4;
+      ctx.strokeStyle = INK_HEX;
+      ctx.lineWidth = 3.5;
       ctx.strokeRect(4, 4, W - 8, H - 8);
-      ctx.strokeRect(W * 0.5, 4, 0.1, H - 8);
-      ctx.fillStyle = shade(base, 0.1);
+      ctx.beginPath();
+      ctx.moveTo(W * 0.5, 4);
+      ctx.lineTo(W * 0.5, H - 4);
+      ctx.stroke();
+      ctx.fillStyle = shade(base, 0.12);
       for (const [x, y] of [[16, 16], [W - 16, 16], [16, H - 16], [W - 16, H - 16]]) {
-        ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
-      ctx.fillStyle = 'rgba(255,255,255,0.08)';
-      ctx.fillRect(12, 12, W - 24, 18);
     }, { repeat });
   },
 
   chalkboard(text = 'Today: Chapter 7', repeat = [1, 1]) {
-    return canvasTex(`chalk${text}`, 512, 256, (ctx, W, H) => {
-      ctx.fillStyle = '#28473a';
+    return canvasTex(`lc_chalk${text}`, 512, 256, (ctx, W, H) => {
+      ctx.fillStyle = '#2d5242';
       ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = 'rgba(255,255,255,0.06)';
-      for (let i = 0; i < 6; i++) ctx.fillRect(20 + i * 80, 30 + (i % 3) * 50, 120, 30);
-      ctx.fillStyle = '#f1f5f9';
+      ctx.strokeStyle = INK_HEX;
+      ctx.lineWidth = 6;
+      ctx.strokeRect(3, 3, W - 6, H - 6);
+      ctx.fillStyle = '#f8fafc';
       ctx.font = '700 34px "DejaVu Sans", Arial, sans-serif';
-      ctx.fillText(text, 30, 70);
+      ctx.fillText(text, 30, 72);
       ctx.font = '600 24px "DejaVu Sans", Arial, sans-serif';
-      ctx.fillText('x² + 2x + 1 = 0', 30, 130);
-      ctx.fillText('(x + 1)² = 0', 30, 175);
+      ctx.fillText('x² + 2x + 1 = 0', 30, 132);
+      ctx.fillText('(x + 1)² = 0', 30, 178);
     }, { repeat });
   },
 
-  /** Building facade with deterministic lit / unlit windows. */
-  facade(base = 0x6b7280, litColor = 0xffd98a, darkColor = 0x1f2937, litRatio = 0.4, seed = 1, cols = 4, rows = 8) {
-    return canvasTex(`facade${base}-${litColor}-${darkColor}-${litRatio}-${seed}-${cols}x${rows}`, 128, 256, (ctx, W, H) => {
+  facade(base = 0x767f8f, litColor = 0xfef08a, darkColor = 0x283244, litRatio = 0.4, seed = 1, cols = 4, rows = 8) {
+    return canvasTex(`lc_facade${base}-${litColor}-${darkColor}-${litRatio}-${seed}-${cols}x${rows}`, 128, 256, (ctx, W, H) => {
       ctx.fillStyle = hex(base);
       ctx.fillRect(0, 0, W, H);
       const rng = makeRng(seed);
@@ -301,104 +397,118 @@ export const TEX = {
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           const lit = rng() < litRatio;
+          const wx = c * cw + cw * 0.18;
+          const wy = r * rh + rh * 0.2;
+          const ww = cw * 0.64;
+          const wh = rh * 0.58;
           ctx.fillStyle = lit ? hex(litColor) : hex(darkColor);
-          ctx.fillRect(c * cw + cw * 0.18, r * rh + rh * 0.2, cw * 0.64, rh * 0.58);
-          if (lit && rng() < 0.4) {
-            ctx.fillStyle = 'rgba(0,0,0,0.25)';
-            ctx.fillRect(c * cw + cw * 0.18, r * rh + rh * 0.2, cw * 0.3, rh * 0.58);
-          }
+          ctx.fillRect(wx, wy, ww, wh);
+          ctx.strokeStyle = INK_HEX;
+          ctx.lineWidth = 2;
+          ctx.strokeRect(wx, wy, ww, wh);
         }
       }
     }, { repeat: [1, 1] });
   },
 
   books(seed = 3) {
-    return canvasTex(`books${seed}`, 256, 64, (ctx, W, H) => {
-      ctx.fillStyle = '#3b2a1e';
+    return canvasTex(`lc_books${seed}`, 256, 64, (ctx, W, H) => {
+      ctx.fillStyle = '#4a3525';
       ctx.fillRect(0, 0, W, H);
       const rng = makeRng(seed);
-      const palette = ['#c0392b', '#2e86de', '#27ae60', '#f39c12', '#8e44ad', '#e8e1d0', '#16a085', '#d35400'];
-      let x = 2;
-      while (x < W - 4) {
-        const bw = 8 + rng() * 12;
-        const bh = H * (0.65 + rng() * 0.3);
+      const palette = ['#dc2626', '#2563eb', '#16a34a', '#f59e0b', '#7c3aed', '#fef3c7', '#0d9488', '#ea580c'];
+      let x = 3;
+      while (x < W - 6) {
+        const bw = 10 + rng() * 12;
+        const bh = H * (0.68 + rng() * 0.26);
         ctx.fillStyle = palette[Math.floor(rng() * palette.length)];
-        ctx.fillRect(x, H - bh, bw - 1.5, bh);
-        ctx.fillStyle = 'rgba(255,255,255,0.35)';
-        ctx.fillRect(x + 2, H - bh + 6, bw - 5, 2);
+        ctx.fillRect(x, H - bh, bw - 2, bh);
+        ctx.strokeStyle = INK_HEX;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, H - bh, bw - 2, bh);
         x += bw;
       }
     });
   },
 
-  poster(title = 'DREAM', bg = 0x1e3a8a, fg = 0xfde047, seed = 5) {
-    return canvasTex(`poster${title}-${bg}-${fg}`, 128, 180, (ctx, W, H) => {
+  poster(title = 'DREAM', bg = 0x2563eb, fg = 0xfde047, seed = 5) {
+    return canvasTex(`lc_poster${title}-${bg}-${fg}`, 128, 180, (ctx, W, H) => {
       ctx.fillStyle = hex(bg);
       ctx.fillRect(0, 0, W, H);
       const rng = makeRng(seed);
-      ctx.fillStyle = shade(bg, 0.15);
-      ctx.beginPath(); ctx.arc(W * 0.5, H * 0.42, 34 + rng() * 8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = shade(bg, 0.16);
+      ctx.strokeStyle = INK_HEX;
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(W * 0.5, H * 0.42, 34 + rng() * 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = hex(fg);
       ctx.font = '900 26px "DejaVu Sans", Arial, sans-serif';
       ctx.textAlign = 'center';
+      ctx.strokeText(title, W * 0.5, H * 0.86);
       ctx.fillText(title, W * 0.5, H * 0.86);
-      ctx.strokeStyle = '#0b0d12';
       ctx.lineWidth = 6;
       ctx.strokeRect(3, 3, W - 6, H - 6);
     });
   },
 
   sign(text = 'EXIT', bg = 0x16a34a, fg = 0xffffff, w = 256, h = 96) {
-    return canvasTex(`sign${text}-${bg}-${fg}-${w}x${h}`, w, h, (ctx, W, H) => {
+    return canvasTex(`lc_sign${text}-${bg}-${fg}-${w}x${h}`, w, h, (ctx, W, H) => {
       ctx.fillStyle = hex(bg);
       ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = INK_HEX;
+      ctx.lineWidth = 6;
+      ctx.strokeRect(3, 3, W - 6, H - 6);
       ctx.fillStyle = hex(fg);
-      ctx.font = `900 ${Math.round(H * 0.52)}px "DejaVu Sans", Arial, sans-serif`;
+      ctx.font = `900 ${Math.round(H * 0.5)}px "DejaVu Sans", Arial, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(text, W * 0.5, H * 0.54, W * 0.9);
+      ctx.fillText(text, W * 0.5, H * 0.54, W * 0.88);
     });
   },
 
-  screenGlow(top = 0x38bdf8, bottom = 0x1e40af, lines = true) {
-    return canvasTex(`screen${top}-${bottom}-${lines}`, 128, 96, (ctx, W, H) => {
+  screenGlow(top = 0x60a5fa, bottom = 0x2563eb, lines = true) {
+    return canvasTex(`lc_screen${top}-${bottom}-${lines}`, 128, 96, (ctx, W, H) => {
       const g = ctx.createLinearGradient(0, 0, 0, H);
       g.addColorStop(0, hex(top));
       g.addColorStop(1, hex(bottom));
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);
       if (lines) {
-        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
         for (let i = 0; i < 5; i++) ctx.fillRect(10, 14 + i * 14, 30 + ((i * 37) % 70), 5);
       }
     });
   },
 
   softDot() {
-    return canvasTex('softdot', 64, 64, (ctx, W, H) => {
-      const g = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W / 2);
-      g.addColorStop(0, 'rgba(255,255,255,1)');
-      g.addColorStop(0.35, 'rgba(255,255,255,0.85)');
-      g.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
+    return canvasTex('lc_softdot', 64, 64, (ctx, W, H) => {
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = INK_HEX;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(W / 2, H / 2, W * 0.36, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
     });
   },
 
   petal() {
-    return canvasTex('petal', 64, 64, (ctx, W, H) => {
-      ctx.fillStyle = '#ffffff';
+    return canvasTex('lc_petal', 64, 64, (ctx, W, H) => {
+      ctx.fillStyle = '#fbcfe8';
+      ctx.strokeStyle = INK_HEX;
+      ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.ellipse(W / 2, H / 2, W * 0.32, H * 0.2, 0.6, 0, Math.PI * 2);
+      ctx.ellipse(W / 2, H / 2, W * 0.34, H * 0.22, 0.6, 0, Math.PI * 2);
       ctx.fill();
+      ctx.stroke();
     });
   },
 
   lightCone() {
-    return canvasTex('lightcone', 64, 128, (ctx, W, H) => {
+    return canvasTex('lc_lightcone', 64, 128, (ctx, W, H) => {
       const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, 'rgba(255,255,255,0.75)');
-      g.addColorStop(1, 'rgba(255,255,255,0)');
+      g.addColorStop(0, 'rgba(254, 240, 138, 0.62)');
+      g.addColorStop(0.65, 'rgba(253, 224, 71, 0.32)');
+      g.addColorStop(1, 'rgba(253, 224, 71, 0.0)');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);
     });

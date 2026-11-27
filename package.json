@@ -9,7 +9,9 @@
     "stills": "bash make.sh dont-smile-back stills 1478 24 720x1280",
     "render": "bash make.sh dont-smile-back full 1478 24 720x1280",
     "showcase": "bash make.sh genre-showcase stills",
-    "showcase:render": "bash make.sh genre-showcase full"
+    "showcase:render": "bash make.sh genre-showcase full",
+    "ligne-claire": "bash make.sh ligne-claire-showcase stills 230 24 720x1280",
+    "ligne-claire:render": "bash make.sh ligne-claire-showcase full 230 24 720x1280"
   },
   "dependencies": {
     "express": "^4.21.2",

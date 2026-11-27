@@ -1,6 +1,7 @@
 export * from './utils/math.js';
 export * from './utils/toon-materials.js';
 export * from './pov/pov-horror-kit.js';
+export * from './pov/pov-rig.js';
 export * from './overlay/toon-caption-renderer.js';
 export * from './stages/registry.js';
 export { UniversalStage, speechMouth } from './stages/universal-stage.js';

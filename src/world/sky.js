@@ -1,15 +1,13 @@
 import * as THREE from 'three';
 
 /**
- * Procedural cel-shaded SKY DOME (replaces flat `scene.background` colors).
+ * LIGNE CLAIRE PROCEDURAL SKY DOME
  *
- * Features (all deterministic, driven only by `uTime`):
- *  - 3-stop zenith / horizon / ground gradient with optional toon banding
- *  - Sun disc + soft glow + warm horizon scatter toward the sun azimuth
- *  - Moon disc with crescent phase
- *  - Twinkling hashed star field
- *  - Anime-style thresholded clouds (2-tone lit/shadow) drifting slowly
- *  - Aurora curtains + space nebula for fantasy / sci-fi niches
+ *  - Rich gouache sky gradients (cerulean day, golden hour, twilight purple-magenta, nocturne)
+ *  - Stylized flat-bottom puffy Ligne Claire clouds with CRISP BLACK INDIA-INK OUTLINES
+ *  - Crisp ink-outlined sun & crescent moon discs
+ *  - Clean comic dot starfield
+ *  - Optional Ligne Claire glowing ink-outlined oval UFOs / mystery sky lights (`ufos: 1`)
  */
 
 const vert = /* glsl */ `
@@ -18,7 +16,7 @@ const vert = /* glsl */ `
     vDir = normalize(position);
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mv;
-    gl_Position.z = gl_Position.w; // push to far plane
+    gl_Position.z = gl_Position.w;
   }
 `;
 
@@ -50,9 +48,12 @@ const frag = /* glsl */ `
   uniform float uNebula;
   uniform vec3 uNebulaA;
   uniform vec3 uNebulaB;
+  uniform float uUfos;
   uniform float uTime;
   uniform float uDim;
   varying vec3 vDir;
+
+  const vec3 INK = vec3(0.006, 0.005, 0.011);
 
   float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -76,105 +77,147 @@ const frag = /* glsl */ `
   }
   float fbm(vec2 p) {
     float s = 0.0;
-    float a = 0.5;
-    for (int i = 0; i < 5; i++) {
+    float a = 0.52;
+    for (int i = 0; i < 4; i++) {
       s += vnoise(p) * a;
-      p = p * 2.03 + vec2(17.1, 9.2);
-      a *= 0.5;
+      p = p * 2.02 + vec2(17.1, 9.2);
+      a *= 0.48;
     }
     return s;
+  }
+
+  float cloudMaskAt(vec2 cp, float h, float thr) {
+    float n = fbm(cp * vec2(1.0, 1.75));
+    float bandShape = smoothstep(0.05, 0.15, h) * (1.0 - smoothstep(0.34, 0.56, h));
+    float flatBot = smoothstep(0.07, 0.12, h);
+    float density = n * (0.62 + 0.52 * bandShape) * (0.55 + 0.45 * flatBot);
+    return smoothstep(thr, thr + 0.012, density);
+  }
+
+  // Stylized Ligne Claire tilted oval UFO disc with crisp black India-ink border
+  void drawUfo(inout vec3 col, vec2 skyAng, vec2 center, vec2 radii, float tilt) {
+    vec2 d = skyAng - center;
+    float c = cos(tilt), s = sin(tilt);
+    vec2 rot = vec2(d.x * c - d.y * s, d.x * s + d.y * c);
+    vec2 q = rot / radii;
+    float r = length(q);
+    float outer = 1.0 - smoothstep(0.96, 1.04, r);
+    float inner = 1.0 - smoothstep(0.76, 0.84, r);
+    float inkRing = clamp(outer - inner, 0.0, 1.0);
+    vec3 ufoFill = mix(vec3(0.99, 0.92, 0.36), vec3(0.96, 0.78, 0.22), smoothstep(-0.6, 0.8, -q.y));
+    col = mix(col, ufoFill, inner);
+    col = mix(col, INK, inkRing);
   }
 
   void main() {
     vec3 d = normalize(vDir);
     float h = d.y;
 
-    // ── Base gradient ──────────────────────────────────────────
+    // ── Gouache sky gradient ───────────────────────────────────
     float up = pow(clamp(h, 0.0, 1.0), uHorizonSharp);
     if (uBands > 0.5) up = floor(up * uBands + 0.5) / uBands;
     vec3 col = mix(uHorizon, uZenith, up);
-    float down = smoothstep(0.0, 0.18, -h);
+    float down = smoothstep(0.0, 0.16, -h);
     col = mix(col, uGround, down);
 
-    // Warm horizon scatter toward the sun azimuth
     vec3 sd = normalize(uSunDir);
     float sunDot = dot(d, sd);
     float az = clamp(dot(normalize(vec3(d.x, 0.0, d.z) + 1e-5), normalize(vec3(sd.x, 0.0, sd.z) + 1e-5)), 0.0, 1.0);
-    float horizonBand = exp(-abs(h) * 7.0);
-    col += uSunColor * pow(az, 6.0) * horizonBand * 0.35 * uSunGlow * uSunVisible;
+    float horizonBand = exp(-abs(h) * 7.5);
+    col += uSunColor * pow(az, 6.0) * horizonBand * 0.24 * uSunGlow * uSunVisible;
 
-    // ── Nebula (space / fantasy) ───────────────────────────────
     if (uNebula > 0.001) {
       vec2 np = vec2(atan(d.z, d.x) * 1.6, d.y * 3.2);
       float n1 = fbm(np * 1.3 + vec2(3.1, 1.7));
       float n2 = fbm(np * 2.6 - vec2(5.2, 0.4));
-      float neb = smoothstep(0.45, 0.85, n1) * 0.9;
+      float neb = smoothstep(0.48, 0.82, n1) * 0.85;
       col += mix(uNebulaA, uNebulaB, n2) * neb * uNebula;
     }
 
-    // ── Stars ──────────────────────────────────────────────────
-    if (uStars > 0.001 && h > -0.02) {
-      vec3 sp = d * 160.0;
+    // ── Crisp Ligne Claire dot stars ───────────────────────────
+    if (uStars > 0.001 && h > 0.02) {
+      vec3 sp = d * 135.0;
       vec3 cell = floor(sp);
       float r = hash13(cell);
-      if (r > 0.965) {
-        vec3 center = cell + vec3(hash13(cell + 1.3), hash13(cell + 7.1), hash13(cell + 3.7));
+      if (r > 0.968) {
+        vec3 center = cell + vec3(0.25) + 0.5 * vec3(hash13(cell + 1.3), hash13(cell + 7.1), hash13(cell + 3.7));
         float dist = length(sp - center);
-        float tw = 0.65 + 0.35 * sin(uTime * (1.5 + r * 4.0) + r * 60.0);
-        float star = smoothstep(0.42, 0.0, dist) * tw;
-        col += vec3(star) * uStars * smoothstep(-0.02, 0.18, h) * (0.6 + (r - 0.965) * 12.0);
+        float tw = 0.82 + 0.18 * sin(uTime * (1.8 + r * 3.0) + r * 60.0);
+        float star = (1.0 - smoothstep(0.16, 0.30, dist)) * tw;
+        col = mix(col, vec3(1.0, 0.99, 0.94), clamp(star * uStars * smoothstep(0.02, 0.16, h), 0.0, 1.0));
       }
     }
 
-    // ── Aurora curtains ────────────────────────────────────────
     if (uAurora > 0.001 && h > 0.0) {
       float ang = atan(d.z, d.x);
       float wave = sin(ang * 5.0 + uTime * 0.15 + sin(ang * 11.0 + uTime * 0.1) * 0.6);
       float band = exp(-pow((h - 0.38 - wave * 0.07) * 7.0, 2.0));
-      float streak = 0.55 + 0.45 * sin(ang * 70.0 + wave * 3.0);
       vec3 ac = mix(uAuroraA, uAuroraB, smoothstep(0.25, 0.6, h + wave * 0.05));
-      col += ac * band * streak * uAurora;
+      col += ac * band * 0.75 * uAurora;
     }
 
-    // ── Sun disc + glow ───────────────────────────────────────
+    // ── Ink-outlined Sun disc ──────────────────────────────────
     if (uSunVisible > 0.001) {
-      float glow = pow(max(sunDot, 0.0), 24.0) * 0.55 + pow(max(sunDot, 0.0), 220.0) * 0.8;
-      col += uSunColor * glow * uSunGlow * uSunVisible;
-      float disc = smoothstep(uSunSize, uSunSize + 0.0015, sunDot);
-      col = mix(col, uSunColor * 1.15 + 0.25, disc * uSunVisible);
+      float disc = smoothstep(uSunSize, uSunSize + 0.0005, sunDot);
+      float rim = smoothstep(uSunSize - 0.0008, uSunSize - 0.0002, sunDot) - disc;
+      col = mix(col, uSunColor, disc * uSunVisible);
+      col = mix(col, INK, clamp(rim * 1.2 * uSunVisible, 0.0, 1.0));
     }
 
-    // ── Moon disc with crescent ───────────────────────────────
+    // ── Ink-outlined Moon disc ─────────────────────────────────
     if (uMoonVisible > 0.001) {
       vec3 md = normalize(uMoonDir);
       float mDot = dot(d, md);
-      float disc = smoothstep(uMoonSize, uMoonSize + 0.0008, mDot);
+      float disc = smoothstep(uMoonSize, uMoonSize + 0.0004, mDot);
       vec3 side = normalize(cross(md, vec3(0.0, 1.0, 0.0)));
       vec3 md2 = normalize(md + side * uMoonPhase * 0.035);
-      float cut = smoothstep(uMoonSize, uMoonSize + 0.0008, dot(d, md2));
+      float cut = smoothstep(uMoonSize, uMoonSize + 0.0004, dot(d, md2));
       float lit = disc * (1.0 - cut * step(0.001, abs(uMoonPhase)));
-      col += uMoonColor * pow(max(mDot, 0.0), 120.0) * 0.35 * uMoonVisible;
+      float rim = smoothstep(uMoonSize - 0.0006, uMoonSize - 0.0001, mDot) - disc;
       col = mix(col, uMoonColor, lit * uMoonVisible);
+      col = mix(col, INK, clamp(rim * uMoonVisible, 0.0, 1.0));
     }
 
-    // ── Anime cel clouds ──────────────────────────────────────
-    if (uCloudCover > 0.001 && h > 0.0) {
-      vec2 cp = d.xz / (h + 0.12) * uCloudScale + vec2(uTime * uCloudSpeed, uTime * uCloudSpeed * 0.35);
-      float n = fbm(cp);
-      float thr = 1.0 - uCloudCover;
-      float mask = smoothstep(thr, thr + 0.035, n);
-      // Shade: sample offset toward sun for self-shadowing two-tone look
-      float n2 = fbm(cp + sd.xz * 0.35);
-      // Lit side where density falls off toward the sun, shadowed underside elsewhere
-      float shade = step(n2, n - 0.012);
-      vec3 cc = mix(uCloudShade, uCloudColor, clamp(shade + 0.15, 0.0, 1.0));
-      cc += uSunColor * pow(max(sunDot, 0.0), 8.0) * 0.25 * uSunVisible;
-      float fadeH = smoothstep(0.0, 0.12, h);
-      col = mix(col, cc, mask * fadeH);
+    // ── Ligne Claire Ink-Outlined Stylized Clouds (spatial dilation -> ZERO floating grey smudges!) ──
+    if (uCloudCover > 0.001 && h > 0.04) {
+      float azAng = atan(d.x, -d.z);
+      vec2 cp = vec2(azAng * 2.5, (h - 0.04) * 5.0) * uCloudScale + vec2(uTime * uCloudSpeed, 0.0);
+      float thr = 0.98 - uCloudCover * 0.56;
+
+      float fillMask = cloudMaskAt(cp, h, thr);
+      vec2 e = vec2(0.016, 0.024) * uCloudScale;
+      float dil = fillMask;
+      dil = max(dil, cloudMaskAt(cp + vec2( e.x, 0.0), h, thr));
+      dil = max(dil, cloudMaskAt(cp + vec2(-e.x, 0.0), h, thr));
+      dil = max(dil, cloudMaskAt(cp + vec2(0.0,  e.y), h + 0.004, thr));
+      dil = max(dil, cloudMaskAt(cp + vec2(0.0, -e.y), h - 0.004, thr));
+      dil = max(dil, cloudMaskAt(cp + e * 0.72, h + 0.003, thr));
+      dil = max(dil, cloudMaskAt(cp - e * 0.72, h - 0.003, thr));
+      float inkBorder = clamp(dil - fillMask, 0.0, 1.0);
+
+      float nHere = fbm(cp * vec2(1.0, 1.75));
+      float nAbove = fbm((cp + vec2(0.0, 0.16)) * vec2(1.0, 1.75));
+      float twoTone = step(nAbove, nHere + 0.02);
+      vec3 cc = mix(uCloudShade, uCloudColor, clamp(twoTone * 0.85 + 0.15, 0.0, 1.0));
+
+      float horizonFade = smoothstep(0.04, 0.09, h);
+      col = mix(col, cc, fillMask * horizonFade);
+      col = mix(col, INK, inkBorder * horizonFade);
+    }
+
+    // ── Optional Ligne Claire Glowing Oval UFOs (matches reference art!) ──
+    if (uUfos > 0.001 && h > 0.05) {
+      float azAng = atan(d.x, -d.z);
+      float elAng = asin(clamp(h, -1.0, 1.0));
+      vec2 skyAng = vec2(azAng, elAng);
+      float drift = sin(uTime * 0.9) * 0.018;
+      drawUfo(col, skyAng, vec2(-0.17 + drift, 0.43 + cos(uTime * 1.1) * 0.01), vec2(0.058, 0.026),  0.18);
+      drawUfo(col, skyAng, vec2( 0.15 - drift * 0.8, 0.39 + sin(uTime * 1.3) * 0.012), vec2(0.078, 0.032), -0.16);
+      drawUfo(col, skyAng, vec2(-0.02 + drift * 0.5, 0.27), vec2(0.029, 0.014),  0.08);
+      drawUfo(col, skyAng, vec2( 0.02 - drift * 0.4, 0.23), vec2(0.022, 0.011), -0.06);
     }
 
     col *= (1.0 - uDim);
-    // Ordered dithering kills 8-bit gradient banding on big skies
     col += (hash12(gl_FragCoord.xy) - 0.5) / 255.0;
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
@@ -188,119 +231,121 @@ export function dirFromAngles(azimuthDeg, elevationDeg) {
   return new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
 }
 
-/**
- * Sky presets. Azimuth 0 = toward -Z (default camera forward), 90 = +X.
- */
 export const SKY_PRESETS = {
   day_clear: {
-    zenith: 0x3d8fe0, horizon: 0xbfe3ff, ground: 0x8aa0b3, sharp: 0.55,
-    sun: { az: 35, el: 52, color: 0xfff6dc, size: 0.9994, glow: 0.8 },
-    clouds: { cover: 0.32, color: 0xffffff, shade: 0xc5d6ea, scale: 0.9, speed: 0.012 },
+    zenith: 0x4a9ae8, horizon: 0xc8e8ff, ground: 0x9ab4c7, sharp: 0.58,
+    sun: { az: 35, el: 52, color: 0xfff7d6, size: 0.9992, glow: 0.4 },
+    clouds: { cover: 0.42, color: 0xfffdf9, shade: 0xdbeafe, scale: 0.85, speed: 0.01 },
   },
   day_cloudy: {
-    zenith: 0x5f8fbf, horizon: 0xd6e4ef, ground: 0x8995a0, sharp: 0.7,
-    sun: { az: 30, el: 48, color: 0xfff3d6, size: 0.9994, glow: 0.45 },
-    clouds: { cover: 0.62, color: 0xf8fafc, shade: 0xa9b6c6, scale: 0.75, speed: 0.016 },
+    zenith: 0x6b9ac7, horizon: 0xdce8f2, ground: 0x9aa6b2, sharp: 0.7,
+    sun: { az: 30, el: 48, color: 0xfff3d6, size: 0.9993, glow: 0.25 },
+    clouds: { cover: 0.65, color: 0xf8fafc, shade: 0xcbd5e1, scale: 0.78, speed: 0.014 },
   },
   golden_hour: {
-    zenith: 0x4a6fb0, horizon: 0xffc58a, ground: 0x7a5a4a, sharp: 0.45,
-    sun: { az: -25, el: 9, color: 0xffb35c, size: 0.9990, glow: 1.25 },
-    clouds: { cover: 0.34, color: 0xffd9a8, shade: 0xc77a6a, scale: 0.85, speed: 0.01 },
+    zenith: 0x4f74b8, horizon: 0xffc994, ground: 0x8c6a56, sharp: 0.48,
+    sun: { az: -25, el: 11, color: 0xffbe6b, size: 0.9988, glow: 0.75 },
+    clouds: { cover: 0.40, color: 0xffe8c8, shade: 0xe09f87, scale: 0.85, speed: 0.009 },
   },
   sunset: {
-    zenith: 0x2e2a6b, horizon: 0xff7a4d, ground: 0x4a2c3a, sharp: 0.4,
-    sun: { az: -10, el: 3, color: 0xff6a3d, size: 0.9988, glow: 1.5 },
-    clouds: { cover: 0.38, color: 0xff9f7a, shade: 0x6b3a6b, scale: 0.8, speed: 0.008 },
+    zenith: 0x3b2f78, horizon: 0xff8566, ground: 0x5c3a4a, sharp: 0.45,
+    sun: { az: -10, el: 5, color: 0xff7a52, size: 0.9987, glow: 0.85 },
+    clouds: { cover: 0.42, color: 0xffcab8, shade: 0x9d6b8c, scale: 0.82, speed: 0.008 },
+  },
+  twilight: {
+    // Exact Ligne Claire twilight palette from reference illustration!
+    zenith: 0x2b1d54, horizon: 0xd95b96, ground: 0x3b2648, sharp: 0.52, stars: 1.0,
+    clouds: { cover: 0.36, color: 0xfde2d4, shade: 0xe2b4c8, scale: 0.82, speed: 0.006 },
   },
   dusk: {
-    zenith: 0x1b2350, horizon: 0xc46aa0, ground: 0x2a2238, sharp: 0.5, stars: 0.35,
-    sun: { az: -15, el: -2, color: 0xff8a6a, size: 0.9990, glow: 0.8 },
-    moon: { az: 40, el: 30, color: 0xf3f0ff, size: 0.99965, phase: 0.6 },
-    clouds: { cover: 0.22, color: 0xd88ab0, shade: 0x4a3a6b, scale: 0.8, speed: 0.006 },
+    zenith: 0x282358, horizon: 0xc96ca4, ground: 0x342845, sharp: 0.52, stars: 0.85,
+    moon: { az: 36, el: 30, color: 0xfef9c3, size: 0.9995, phase: 0.55 },
+    clouds: { cover: 0.34, color: 0xf5c6d6, shade: 0x7c5a8f, scale: 0.8, speed: 0.006 },
   },
   dawn: {
-    zenith: 0x6b8fd6, horizon: 0xffc2c8, ground: 0x8a7a8a, sharp: 0.55,
-    sun: { az: 60, el: 5, color: 0xffd0a8, size: 0.9990, glow: 1.0 },
-    clouds: { cover: 0.3, color: 0xffe2e8, shade: 0xb79ac0, scale: 0.8, speed: 0.008 },
+    zenith: 0x7296dc, horizon: 0xffcbd2, ground: 0x9a8898, sharp: 0.55,
+    sun: { az: 60, el: 7, color: 0xffd6b0, size: 0.9990, glow: 0.6 },
+    clouds: { cover: 0.36, color: 0xfff0f3, shade: 0xd8b4ce, scale: 0.8, speed: 0.008 },
   },
   night_clear: {
-    zenith: 0x060b1f, horizon: 0x1c2c55, ground: 0x0a0f1d, sharp: 0.6, stars: 1.0,
-    moon: { az: 25, el: 34, color: 0xeef2ff, size: 0.99955, phase: 0.0 },
-    clouds: { cover: 0.12, color: 0x3a4a72, shade: 0x141c33, scale: 0.8, speed: 0.004 },
+    zenith: 0x161d3f, horizon: 0x334778, ground: 0x141a30, sharp: 0.6, stars: 1.0,
+    moon: { az: 25, el: 34, color: 0xfef9c3, size: 0.99945, phase: 0.35 },
+    clouds: { cover: 0.24, color: 0x526699, shade: 0x2b3960, scale: 0.8, speed: 0.005 },
   },
   night_city: {
-    zenith: 0x0b0f24, horizon: 0x4a3550, ground: 0x120f18, sharp: 0.5, stars: 0.25,
-    moon: { az: -30, el: 28, color: 0xffeedd, size: 0.99965, phase: 0.7 },
-    clouds: { cover: 0.3, color: 0x5a4060, shade: 0x1e1828, scale: 0.7, speed: 0.006 },
+    zenith: 0x1b1e42, horizon: 0x5b426b, ground: 0x1c1828, sharp: 0.52, stars: 0.55,
+    moon: { az: -30, el: 28, color: 0xfef3c7, size: 0.99955, phase: 0.6 },
+    clouds: { cover: 0.32, color: 0x765888, shade: 0x3b2d4d, scale: 0.75, speed: 0.006 },
   },
   overcast_rain: {
-    zenith: 0x4a5563, horizon: 0x8a96a3, ground: 0x3b434c, sharp: 0.8,
-    clouds: { cover: 0.85, color: 0x9aa5b1, shade: 0x5b6672, scale: 0.6, speed: 0.03 },
+    zenith: 0x5c6b7c, horizon: 0x9caab8, ground: 0x4b5663, sharp: 0.78,
+    clouds: { cover: 0.78, color: 0xb8c4d0, shade: 0x7c8b99, scale: 0.68, speed: 0.024 },
   },
   storm: {
-    zenith: 0x1a1f2b, horizon: 0x4c5566, ground: 0x15181f, sharp: 0.7,
-    clouds: { cover: 0.9, color: 0x5d6678, shade: 0x22283a, scale: 0.55, speed: 0.05 },
+    zenith: 0x2c3448, horizon: 0x5c687d, ground: 0x232938, sharp: 0.7,
+    clouds: { cover: 0.82, color: 0x738096, shade: 0x3f4a5e, scale: 0.62, speed: 0.038 },
   },
   blood_moon: {
-    zenith: 0x12030a, horizon: 0x5a0f1c, ground: 0x0d0508, sharp: 0.55, stars: 0.5,
-    moon: { az: 10, el: 26, color: 0xff3b2f, size: 0.9993, phase: 0.0 },
-    clouds: { cover: 0.25, color: 0x5a1a24, shade: 0x1a060c, scale: 0.8, speed: 0.008 },
+    zenith: 0x240b18, horizon: 0x781d32, ground: 0x1a0912, sharp: 0.55, stars: 0.7,
+    moon: { az: 10, el: 26, color: 0xf87171, size: 0.9992, phase: 0.0 },
+    clouds: { cover: 0.32, color: 0x882c3e, shade: 0x3b101c, scale: 0.8, speed: 0.008 },
   },
   foggy_dread: {
-    zenith: 0x2a3036, horizon: 0x6d7578, ground: 0x2a2e30, sharp: 0.9,
-    clouds: { cover: 0.7, color: 0x7a8286, shade: 0x40474b, scale: 0.6, speed: 0.01 },
+    zenith: 0x424b52, horizon: 0x859094, ground: 0x3a4246, sharp: 0.85,
+    clouds: { cover: 0.68, color: 0x9aa4a8, shade: 0x5c666b, scale: 0.65, speed: 0.01 },
   },
   space: {
-    zenith: 0x02030a, horizon: 0x0a0c1f, ground: 0x02030a, sharp: 1.0, stars: 1.4,
-    nebula: { amount: 0.7, a: 0x6b2bd9, b: 0x1fb5c9 },
-    sun: { az: 70, el: 12, color: 0xfff1d0, size: 0.99975, glow: 0.6 },
+    zenith: 0x0b0e26, horizon: 0x1c2048, ground: 0x0b0e26, sharp: 1.0, stars: 1.3,
+    nebula: { amount: 0.55, a: 0x7c3aed, b: 0x38bdf8 },
+    sun: { az: 70, el: 12, color: 0xfff1d0, size: 0.9996, glow: 0.35 },
   },
   aurora: {
-    zenith: 0x040a1a, horizon: 0x123048, ground: 0x081018, sharp: 0.6, stars: 0.9,
-    aurora: { amount: 0.85, a: 0x2bff9e, b: 0x8a4dff },
-    moon: { az: -40, el: 20, color: 0xe8f4ff, size: 0.9997, phase: 0.5 },
+    zenith: 0x101c38, horizon: 0x24486b, ground: 0x101a2c, sharp: 0.6, stars: 0.95,
+    aurora: { amount: 0.75, a: 0x4ade80, b: 0xa855f7 },
+    moon: { az: -40, el: 20, color: 0xfef9c3, size: 0.9996, phase: 0.5 },
   },
   fantasy_pastel: {
-    zenith: 0x8fb8ff, horizon: 0xffd6f0, ground: 0xa58fc9, sharp: 0.5, bands: 7,
-    sun: { az: 20, el: 30, color: 0xfff0c2, size: 0.9991, glow: 0.9 },
-    clouds: { cover: 0.4, color: 0xffffff, shade: 0xd9b8ff, scale: 0.7, speed: 0.01 },
+    zenith: 0x8bb8ff, horizon: 0xffd6f0, ground: 0xb29ad6, sharp: 0.52,
+    sun: { az: 20, el: 30, color: 0xfff3c4, size: 0.9990, glow: 0.5 },
+    clouds: { cover: 0.44, color: 0xffffff, shade: 0xe9d5ff, scale: 0.78, speed: 0.01 },
   },
   toxic_green: {
-    zenith: 0x0f1f0f, horizon: 0x6f8f2a, ground: 0x1a1f10, sharp: 0.55,
-    sun: { az: 0, el: 14, color: 0xd9ff6a, size: 0.9992, glow: 0.9 },
-    clouds: { cover: 0.45, color: 0x8fa54a, shade: 0x2f3a18, scale: 0.7, speed: 0.02 },
+    zenith: 0x1e3320, horizon: 0x84a838, ground: 0x24301c, sharp: 0.55,
+    sun: { az: 0, el: 14, color: 0xd9f99d, size: 0.9991, glow: 0.5 },
+    clouds: { cover: 0.45, color: 0xbef264, shade: 0x4d6b2a, scale: 0.75, speed: 0.018 },
   },
 };
 
-export function createSkyDome(radius = 150) {
+export function createSkyDome(radius = 165) {
   const uniforms = {
-    uZenith: { value: new THREE.Color(0x3d8fe0) },
-    uHorizon: { value: new THREE.Color(0xbfe3ff) },
-    uGround: { value: new THREE.Color(0x8aa0b3) },
-    uHorizonSharp: { value: 0.55 },
+    uZenith: { value: new THREE.Color(0x4a9ae8) },
+    uHorizon: { value: new THREE.Color(0xc8e8ff) },
+    uGround: { value: new THREE.Color(0x9ab4c7) },
+    uHorizonSharp: { value: 0.58 },
     uBands: { value: 0 },
     uSunDir: { value: new THREE.Vector3(0, 0.5, -1).normalize() },
     uSunColor: { value: new THREE.Color(0xffffff) },
-    uSunSize: { value: 0.9994 },
-    uSunGlow: { value: 0.8 },
+    uSunSize: { value: 0.9992 },
+    uSunGlow: { value: 0.4 },
     uSunVisible: { value: 0 },
     uMoonDir: { value: new THREE.Vector3(0, 0.5, -1).normalize() },
     uMoonColor: { value: new THREE.Color(0xffffff) },
-    uMoonSize: { value: 0.9996 },
+    uMoonSize: { value: 0.9995 },
     uMoonPhase: { value: 0 },
     uMoonVisible: { value: 0 },
     uStars: { value: 0 },
     uCloudCover: { value: 0 },
     uCloudColor: { value: new THREE.Color(0xffffff) },
-    uCloudShade: { value: new THREE.Color(0xcccccc) },
-    uCloudScale: { value: 0.8 },
+    uCloudShade: { value: new THREE.Color(0xdbeafe) },
+    uCloudScale: { value: 0.82 },
     uCloudSpeed: { value: 0.01 },
     uAurora: { value: 0 },
-    uAuroraA: { value: new THREE.Color(0x2bff9e) },
-    uAuroraB: { value: new THREE.Color(0x8a4dff) },
+    uAuroraA: { value: new THREE.Color(0x4ade80) },
+    uAuroraB: { value: new THREE.Color(0xa855f7) },
     uNebula: { value: 0 },
-    uNebulaA: { value: new THREE.Color(0x6b2bd9) },
-    uNebulaB: { value: new THREE.Color(0x1fb5c9) },
+    uNebulaA: { value: new THREE.Color(0x7c3aed) },
+    uNebulaB: { value: new THREE.Color(0x38bdf8) },
+    uUfos: { value: 0 },
     uTime: { value: 0 },
     uDim: { value: 0 },
   };
@@ -317,6 +362,7 @@ export function createSkyDome(radius = 150) {
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 48, 24), mat);
   mesh.renderOrder = -10;
   mesh.frustumCulled = false;
+  mesh.userData.noInk = true;
 
   let current = null;
 
@@ -330,13 +376,14 @@ export function createSkyDome(radius = 150) {
     uniforms.uHorizonSharp.value = p.sharp ?? 0.55;
     uniforms.uBands.value = p.bands ?? 0;
     uniforms.uStars.value = p.stars ?? 0;
+    uniforms.uUfos.value = p.ufos ? 1 : 0;
 
     if (p.sun) {
       uniforms.uSunVisible.value = p.sun.el > -4 ? 1 : 0;
       uniforms.uSunDir.value.copy(dirFromAngles(p.sun.az ?? 0, p.sun.el ?? 30));
       uniforms.uSunColor.value.setHex(p.sun.color ?? 0xffffff);
-      uniforms.uSunSize.value = p.sun.size ?? 0.9994;
-      uniforms.uSunGlow.value = p.sun.glow ?? 0.8;
+      uniforms.uSunSize.value = p.sun.size ?? 0.9992;
+      uniforms.uSunGlow.value = p.sun.glow ?? 0.45;
     } else {
       uniforms.uSunVisible.value = 0;
     }
@@ -344,31 +391,31 @@ export function createSkyDome(radius = 150) {
       uniforms.uMoonVisible.value = 1;
       uniforms.uMoonDir.value.copy(dirFromAngles(p.moon.az ?? 0, p.moon.el ?? 30));
       uniforms.uMoonColor.value.setHex(p.moon.color ?? 0xffffff);
-      uniforms.uMoonSize.value = p.moon.size ?? 0.9996;
+      uniforms.uMoonSize.value = p.moon.size ?? 0.9995;
       uniforms.uMoonPhase.value = p.moon.phase ?? 0;
     } else {
       uniforms.uMoonVisible.value = 0;
     }
     if (p.clouds) {
-      uniforms.uCloudCover.value = p.clouds.cover ?? 0.3;
+      uniforms.uCloudCover.value = p.clouds.cover ?? 0.35;
       uniforms.uCloudColor.value.setHex(p.clouds.color ?? 0xffffff);
-      uniforms.uCloudShade.value.setHex(p.clouds.shade ?? 0xcccccc);
-      uniforms.uCloudScale.value = p.clouds.scale ?? 0.8;
+      uniforms.uCloudShade.value.setHex(p.clouds.shade ?? 0xdbeafe);
+      uniforms.uCloudScale.value = p.clouds.scale ?? 0.82;
       uniforms.uCloudSpeed.value = p.clouds.speed ?? 0.01;
     } else {
       uniforms.uCloudCover.value = 0;
     }
     if (p.aurora) {
-      uniforms.uAurora.value = p.aurora.amount ?? 0.8;
-      uniforms.uAuroraA.value.setHex(p.aurora.a ?? 0x2bff9e);
-      uniforms.uAuroraB.value.setHex(p.aurora.b ?? 0x8a4dff);
+      uniforms.uAurora.value = p.aurora.amount ?? 0.75;
+      uniforms.uAuroraA.value.setHex(p.aurora.a ?? 0x4ade80);
+      uniforms.uAuroraB.value.setHex(p.aurora.b ?? 0xa855f7);
     } else {
       uniforms.uAurora.value = 0;
     }
     if (p.nebula) {
-      uniforms.uNebula.value = p.nebula.amount ?? 0.6;
-      uniforms.uNebulaA.value.setHex(p.nebula.a ?? 0x6b2bd9);
-      uniforms.uNebulaB.value.setHex(p.nebula.b ?? 0x1fb5c9);
+      uniforms.uNebula.value = p.nebula.amount ?? 0.55;
+      uniforms.uNebulaA.value.setHex(p.nebula.a ?? 0x7c3aed);
+      uniforms.uNebulaB.value.setHex(p.nebula.b ?? 0x38bdf8);
     } else {
       uniforms.uNebula.value = 0;
     }
@@ -381,7 +428,6 @@ export function createSkyDome(radius = 150) {
     uniforms,
     apply,
     get preset() { return current; },
-    /** Horizon color (THREE.Color) — use for fog so geometry melts into the sky. */
     horizonColor() { return uniforms.uHorizon.value.clone(); },
     sunDirection() { return uniforms.uSunVisible.value > 0 ? uniforms.uSunDir.value.clone() : uniforms.uMoonDir.value.clone(); },
     update(time, cameraPosition, dim = 0) {

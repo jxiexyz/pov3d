@@ -55,7 +55,7 @@ window.__ready = (async () => {
     ctx2D = canvas2D.getContext('2d');
   } else {
     scene = new THREE.Scene();
-    camera = new THREE.PerspectiveCamera(42, W / H, 0.1, 220);
+    camera = new THREE.PerspectiveCamera(42, W / H, 0.08, 280);
     renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: false,
@@ -84,7 +84,7 @@ window.__ready = (async () => {
   const graded = !is2D && Boolean(stage.usesGrade);
   const legacyPost = !is2D && !graded && Boolean(episode.postProcess?.fisheye || episode.fisheye);
   const post = graded || legacyPost
-    ? new PostPipeline(renderer, W, H, { legacy: legacyPost, supersample: episode.post?.supersample ?? (graded && (episode.stageId || 'universal') === 'universal' ? 2.0 : 1.35) })
+    ? new PostPipeline(renderer, W, H, { legacy: legacyPost, supersample: episode.post?.supersample ?? 1.35 })
     : null;
 
   const beats = episode.beats || [];

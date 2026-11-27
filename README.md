@@ -2,6 +2,19 @@
 
 Deterministic **9:16 vertical** 3D cel-shaded First-Person POV Fisheye interactive horror & psychological thriller animation pipeline built with **Three.js (`MeshToonMaterial` + inverted-hull ink outlines)**, **WebGL barrel fisheye post-processing**, **Headless Chromium (Playwright)**, **24fps audio-driven lip-sync**, **44.1kHz stereo horror SFX**, and **FFmpeg**.
 
+## Ligne Claire × Convex Fisheye Edition (Default House Style)
+
+All characters, POV hands/props, environments, sky domes, backdrops, and screen-space ink outlines now render in **Franco-Belgian Ligne Claire** style while preserving **strong first-person convex fisheye (`fov: 124`, `post.fisheye: 1.42`)**:
+
+- **Uniform India-Ink Key Plate (`PostPipeline`):** Object-ID + depth + crease normal edge pass rendered *after* fisheye distortion with 4× RGSS subpixel anti-aliasing so ink line weight stays crisp and uniform from center to warped edges.
+- **Flat Gouache Cel Shading (`toon-materials.js`):** Strict 2-step cel ramp (lit + warm shadow, zero specular/bloom mud) with clean graphic surface hatches (`textures.js`).
+- **Ligne Claire Characters & POV Rig (`toon-character.js`, `pov-horror-kit.js`):** Minimal dot eyes, clean line brows/mouths, hooded/collared comic silhouettes, wristwatch + dual-hand flashlight / iPhone POV rig.
+- **Showcase Benchmark (`episodes/ligne-claire-showcase/`):**
+  ```bash
+  npm run ligne-claire         # Stills + contact sheet + determinism check
+  npm run ligne-claire:render  # Full 9:16 24fps MP4 render
+  ```
+
 ## What's new: Universal POV engine (any genre / niche)
 
 **Rule #1 (style): every video is first-person POV** — the camera is the viewer's eyes (92° lens + slight convex fisheye `0.4`, eye-height camera, real 3D backgrounds). No third-person orbit shots. Everything else — genre, world, cast, and whether the POV hands/phone show up at all (hidden by default, `pov: '<mode>'` per beat) — is up to the story. Start from [`episodes/_template/episode.js`](./episodes/_template/episode.js).
