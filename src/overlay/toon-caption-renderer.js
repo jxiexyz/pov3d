@@ -88,13 +88,20 @@ export class ToonCaptionOverlayRenderer {
       const cx = W * 0.5;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = `800 ${Math.round(W * 0.066)}px "DejaVu Sans", Arial, sans-serif`;
+      const titleRaw = choiceUI.title || 'What would you do?';
+      const titleLines = titleRaw.includes('\n') ? titleRaw.split('\n') : [titleRaw];
+      const titleFs = titleLines.length > 1 ? Math.round(W * 0.056) : Math.round(W * 0.066);
+      ctx.font = `900 ${titleFs}px "DejaVu Sans", Arial, sans-serif`;
       ctx.lineJoin = 'round';
       ctx.lineWidth = 9;
       ctx.strokeStyle = '#16151d';
-      ctx.strokeText(choiceUI.title || 'What would you do?', cx, H * 0.375);
-      ctx.fillStyle = '#fffbeb';
-      ctx.fillText(choiceUI.title || 'What would you do?', cx, H * 0.375);
+      const baseTitleY = titleLines.length > 1 ? H * 0.338 : H * 0.375;
+      titleLines.forEach((ln, li) => {
+        const ty = baseTitleY + li * (titleFs * 1.24);
+        ctx.strokeText(ln, cx, ty, W * 0.90);
+        ctx.fillStyle = li === 0 && titleLines.length > 1 ? '#fde047' : '#fffbeb';
+        ctx.fillText(ln, cx, ty, W * 0.90);
+      });
 
       const drawOption = (opt, yPos, fillHex, accentHex) => {
         const bw = W * 0.86;
@@ -139,6 +146,14 @@ export class ToonCaptionOverlayRenderer {
 
       if (choiceUI.optionA) drawOption(choiceUI.optionA, H * 0.478, choiceUI.colorA || '#ea580c', choiceUI.accentA || '#c2410c');
       if (choiceUI.optionB) drawOption(choiceUI.optionB, H * 0.585, choiceUI.colorB || '#0d9488', choiceUI.accentB || '#0f766e');
+      if (choiceUI.footer) {
+        ctx.font = `800 ${Math.round(W * 0.036)}px "DejaVu Sans", Arial, sans-serif`;
+        ctx.lineWidth = 7;
+        ctx.strokeStyle = '#16151d';
+        ctx.strokeText(choiceUI.footer, cx, H * 0.665);
+        ctx.fillStyle = '#fde047';
+        ctx.fillText(choiceUI.footer, cx, H * 0.665);
+      }
       ctx.restore();
     }
 

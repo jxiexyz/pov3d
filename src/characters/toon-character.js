@@ -539,11 +539,15 @@ export function createToonCharacter(def = {}) {
     let tex = faceCanvasCache.get(key);
     if (!tex) {
       const c = document.createElement('canvas');
-      c.width = 256; c.height = 256;
-      drawFace(c.getContext('2d'), 256, 256, faceLook, st);
+      c.width = 512; c.height = 512;
+      const fctx = c.getContext('2d');
+      fctx.save();
+      fctx.scale(2, 2);
+      drawFace(fctx, 256, 256, faceLook, st);
+      fctx.restore();
       tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 4;
+      tex.anisotropy = 16;
       faceCanvasCache.set(key, tex);
     }
     return tex;

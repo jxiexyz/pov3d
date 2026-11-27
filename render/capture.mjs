@@ -200,7 +200,7 @@ try {
           while (true) {
             const f = nextFrame++;
             if (f >= total) break;
-            await snapOn(wp, f, 'frames', String(f).padStart(4, '0'), 'jpeg');
+            await snapOn(wp, f, 'frames', String(f).padStart(4, '0'), 'png');
             doneCount++;
             if (doneCount % 40 === 0 || doneCount === total) {
               console.log(`captured ${doneCount}/${total} (${nWorkers} workers)`);

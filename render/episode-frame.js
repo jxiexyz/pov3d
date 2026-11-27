@@ -84,7 +84,7 @@ window.__ready = (async () => {
   const graded = !is2D && Boolean(stage.usesGrade);
   const legacyPost = !is2D && !graded && Boolean(episode.postProcess?.fisheye || episode.fisheye);
   const post = graded || legacyPost
-    ? new PostPipeline(renderer, W, H, { legacy: legacyPost, supersample: episode.post?.supersample ?? 1.35 })
+    ? new PostPipeline(renderer, W, H, { legacy: legacyPost, supersample: episode.post?.supersample ?? 1.75, inkSupersample: episode.post?.inkSupersample ?? 2.0 })
     : null;
 
   const beats = episode.beats || [];

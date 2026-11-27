@@ -68,7 +68,11 @@ if [ "$MODE" = "full" ]; then
   FRAME_PATTERN="frames/f%04d.png"
   [ -f frames/f0000.jpg ] && FRAME_PATTERN="frames/f%04d.jpg"
 
-  node render/render-sfx.mjs --episode "$EPISODE" --out "$SFX_WAV"
+  if [ -f "episodes/${EPISODE}/sfx/build_sfx.py" ]; then
+    python3 "episodes/${EPISODE}/sfx/build_sfx.py" --out "$SFX_WAV"
+  else
+    node render/render-sfx.mjs --episode "$EPISODE" --out "$SFX_WAV"
+  fi
 
   if [ -f "$VOICE_FILE" ]; then
     echo "Muxing VO ($VOICE_FILE) + SFX ($SFX_WAV)..."
@@ -76,9 +80,9 @@ if [ "$MODE" = "full" ]; then
       -framerate "$FPS" -i "$FRAME_PATTERN" \
       -i "$VOICE_FILE" \
       -i "$SFX_WAV" \
-      -filter_complex "[1:a]aresample=44100,volume=1.15[vo];[2:a]aresample=44100,volume=0.80[sfx];[vo][sfx]amix=inputs=2:duration=first:dropout_transition=2,alimiter=limit=0.95[aout]" \
+      -filter_complex "[1:a]aresample=44100,volume=1.08[vo];[2:a]aresample=44100,volume=0.88[sfx];[vo][sfx]amix=inputs=2:duration=first:normalize=0:dropout_transition=2,alimiter=limit=0.95[aout]" \
       -map 0:v:0 -map "[aout]" \
-      -c:v libx264 -profile:v main -preset veryfast -crf 18 -pix_fmt yuv420p \
+      -c:v libx264 -profile:v main -preset slow -crf 17 -pix_fmt yuv420p \
       -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
       -c:a aac -b:a 192k -shortest \
       -movflags +faststart "$OUT_MP4"
@@ -86,7 +90,7 @@ if [ "$MODE" = "full" ]; then
     ffmpeg -y -v error \
       -framerate "$FPS" -i "$FRAME_PATTERN" \
       -i "$SFX_WAV" \
-      -c:v libx264 -profile:v main -preset veryfast -crf 18 -pix_fmt yuv420p \
+      -c:v libx264 -profile:v main -preset slow -crf 17 -pix_fmt yuv420p \
       -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
       -c:a aac -b:a 160k -shortest \
       -movflags +faststart "$OUT_MP4"

@@ -124,7 +124,7 @@ const compFrag = /* glsl */ `
   // True Ligne Claire screen-space edge detector:
   // Steps in OUTPUT SCREEN UV (screenUv + o) and maps through fisheyeUv(...)
   // so line thickness is 100% uniform in output pixels across the entire fisheye frame!
-  float inkAtScreen(vec2 screenUv) {
+  float inkAtScreenRad(vec2 screenUv, float rad) {
     vec2 uv0 = fisheyeUv(screenUv);
     if (uv0.x <= 0.001 || uv0.x >= 0.999 || uv0.y <= 0.001 || uv0.y >= 0.999) return 0.0;
 
@@ -139,8 +139,6 @@ const compFrag = /* glsl */ `
     float eCrease = 0.0;
     float minD = d0;
 
-    // 8-direction ring at half stroke width in screen pixels
-    float rad = uInkWidth * 0.56;
     for (int k = 0; k < 8; k++) {
       float a = float(k) * 0.7853982;
       vec2 off = vec2(cos(a), sin(a)) * uScreenTexel * rad;
@@ -152,25 +150,25 @@ const compFrag = /* glsl */ `
       vec3 n = texture2D(tInkN, uvk).xyz * 2.0 - 1.0;
       minD = min(minD, d);
 
-      // 1) Crisp part / silhouette boundary from Object-ID difference
       vec3 diff = abs(id - id0);
       float idJump = step(0.035, max(diff.r, max(diff.g, diff.b)));
       eId = max(eId, idJump);
 
-      // 2) Self-overlapping depth discontinuity within the same mesh
       float rel = abs(d - d0) / max(min(d, d0), 0.18);
-      eDepth = max(eDepth, smoothstep(0.075 / facing, 0.14 / facing, rel));
+      eDepth = max(eDepth, smoothstep(0.08 / facing, 0.16 / facing, rel));
 
-      // 3) Sharp architectural / furniture box corners (> ~60 deg only — zero facet banding on cylinders/spheres!)
       if (rawD0 < 0.9999 && d < 55.0) {
-        eCrease = max(eCrease, smoothstep(0.52, 0.72, 1.0 - dot(n, n0)));
+        eCrease = max(eCrease, smoothstep(0.56, 0.76, 1.0 - dot(n, n0)));
       }
     }
 
     float edge = max(eId, max(eDepth, eCrease * 0.88));
-    // Keep foreground & midground 100% bold, gently taper ultra-far horizon ridges to 74% weight
     float distWeight = mix(1.0, 0.74, smoothstep(28.0, 115.0, minD));
     return edge * distWeight;
+  }
+
+  float inkAtScreen(vec2 screenUv) {
+    return inkAtScreenRad(screenUv, uInkWidth * 0.48);
   }
 
   float hash12(vec2 p) {
@@ -230,17 +228,18 @@ const compFrag = /* glsl */ `
     }
 
     if (uBlur > 0.005) {
-      vec4 acc = col * 0.16;
-      float rad = uBlur * 11.0;
-      vec2 stepUv = uTexel * rad;
-      acc += sampleSafe(baseUv + vec2( 1.0,  0.0) * stepUv) * 0.105;
-      acc += sampleSafe(baseUv + vec2(-1.0,  0.0) * stepUv) * 0.105;
-      acc += sampleSafe(baseUv + vec2( 0.0,  1.0) * stepUv) * 0.105;
-      acc += sampleSafe(baseUv + vec2( 0.0, -1.0) * stepUv) * 0.105;
-      acc += sampleSafe(baseUv + vec2( 0.7,  0.7) * stepUv) * 0.105;
-      acc += sampleSafe(baseUv + vec2(-0.7,  0.7) * stepUv) * 0.105;
-      acc += sampleSafe(baseUv + vec2( 0.7, -0.7) * stepUv) * 0.105;
-      acc += sampleSafe(baseUv + vec2(-0.7, -0.7) * stepUv) * 0.105;
+      // Smooth 2-ring Gaussian disc blur (zero double-image star ghosting)
+      vec4 acc = col * 0.20;
+      vec2 r1 = uScreenTexel * (uBlur * 3.5);
+      vec2 r2 = uScreenTexel * (uBlur * 7.2);
+      acc += sampleSafe(fisheyeUv(uv + vec2( 1.0,  0.0) * r1)) * 0.11;
+      acc += sampleSafe(fisheyeUv(uv + vec2(-1.0,  0.0) * r1)) * 0.11;
+      acc += sampleSafe(fisheyeUv(uv + vec2( 0.0,  1.0) * r1)) * 0.11;
+      acc += sampleSafe(fisheyeUv(uv + vec2( 0.0, -1.0) * r1)) * 0.11;
+      acc += sampleSafe(fisheyeUv(uv + vec2( 0.707,  0.707) * r2)) * 0.09;
+      acc += sampleSafe(fisheyeUv(uv + vec2(-0.707,  0.707) * r2)) * 0.09;
+      acc += sampleSafe(fisheyeUv(uv + vec2( 0.707, -0.707) * r2)) * 0.09;
+      acc += sampleSafe(fisheyeUv(uv + vec2(-0.707, -0.707) * r2)) * 0.09;
       col = acc;
     }
 
@@ -273,16 +272,28 @@ const compFrag = /* glsl */ `
       }
     }
 
-    // Ligne Claire India-ink key-plate printed OVER gouache colors & lighting (4x RGSS subpixel AA!)
-    if (uInk > 0.001 && uBlur < 0.15) {
-      vec2 s = uScreenTexel;
-      float e = 0.25 * (
-        inkAtScreen(uv + vec2(-0.375 * s.x, -0.125 * s.y)) +
-        inkAtScreen(uv + vec2( 0.125 * s.x, -0.375 * s.y)) +
-        inkAtScreen(uv + vec2(-0.125 * s.x,  0.375 * s.y)) +
-        inkAtScreen(uv + vec2( 0.375 * s.x,  0.125 * s.y))
-      );
-      c = mix(c, uInkColor, clamp(e * uInk, 0.0, 1.0));
+    // Ligne Claire India-ink key-plate printed OVER gouache colors & lighting
+    // True 9-tap (3x3 rotated stratified sub-pixel grid) AA against >=2.0x G-buffer = zero pixel staircases!
+    float inkFade = 1.0 - smoothstep(0.18, 0.55, uBlur);
+    if (uInk > 0.001 && inkFade > 0.01) {
+      // Exact early-out guard: skips 9-tap sub-pixel loop on ~90% flat interior pixels with zero quality loss!
+      float guard = inkAtScreenRad(uv, uInkWidth * 0.48 + 0.55);
+      if (guard > 0.001) {
+        vec2 s = uScreenTexel;
+        float e = (
+          inkAtScreen(uv + vec2(-0.36, -0.32) * s) +
+          inkAtScreen(uv + vec2( 0.04, -0.38) * s) +
+          inkAtScreen(uv + vec2( 0.38, -0.28) * s) +
+          inkAtScreen(uv + vec2(-0.38,  0.04) * s) +
+          inkAtScreen(uv)                          +
+          inkAtScreen(uv + vec2( 0.36,  0.06) * s) +
+          inkAtScreen(uv + vec2(-0.32,  0.38) * s) +
+          inkAtScreen(uv + vec2( 0.06,  0.36) * s) +
+          inkAtScreen(uv + vec2( 0.36,  0.34) * s)
+        ) / 9.0;
+        e = smoothstep(0.04, 0.94, e);
+        c = mix(c, uInkColor, clamp(e * uInk * inkFade, 0.0, 1.0));
+      }
     }
 
     c = mix(c, uFadeColor, clamp(uFade, 0.0, 1.0));
@@ -301,11 +312,11 @@ const compFrag = /* glsl */ `
 export const DEFAULT_GRADE = {
   exposure: 1.0, contrast: 1.02, saturation: 1.06, temperature: 0.0, tint: 0.0,
   lift: [0, 0, 0], gain: [1, 1, 1],
-  vignette: 0.0, grain: 0.0, bloom: 0.0, bloomThreshold: 0.88, ca: 0.0, vhs: 0.0, letterbox: 0.0, sharpen: 0.08,
+  vignette: 0.0, grain: 0.0, bloom: 0.0, bloomThreshold: 0.88, ca: 0.0, vhs: 0.0, letterbox: 0.0, sharpen: 0.0,
 };
 
 export class PostPipeline {
-  constructor(renderer, W, H, { supersample = 2.0, legacy = false, msaa = 4 } = {}) {
+  constructor(renderer, W, H, { supersample = 1.75, inkSupersample = null, legacy = false, msaa = 4 } = {}) {
     this.renderer = renderer;
     this.W = W;
     this.H = H;
@@ -316,6 +327,9 @@ export class PostPipeline {
     this.rtW = rtW;
     const rtH = Math.round(H * supersample);
     this.rtH = rtH;
+    const inkSS = Math.max(2.0, inkSupersample ?? supersample);
+    this.inkW = Math.round(W * inkSS);
+    this.inkH = Math.round(H * inkSS);
     const maxSamples = renderer.capabilities.maxSamples || 0;
     this.sceneRT = new THREE.WebGLRenderTarget(rtW, rtH, {
       minFilter: THREE.LinearFilter,
@@ -428,9 +442,9 @@ export class PostPipeline {
    */
   _renderInk(scene, camera, ink) {
     if (!this.inkRT) {
-      const depthTexture = new THREE.DepthTexture(this.rtW, this.rtH);
+      const depthTexture = new THREE.DepthTexture(this.inkW, this.inkH);
       depthTexture.type = THREE.UnsignedIntType;
-      this.inkRT = new THREE.WebGLRenderTarget(this.rtW, this.rtH, {
+      this.inkRT = new THREE.WebGLRenderTarget(this.inkW, this.inkH, {
         minFilter: THREE.NearestFilter,
         magFilter: THREE.NearestFilter,
         type: THREE.UnsignedByteType,
@@ -438,7 +452,7 @@ export class PostPipeline {
         depthTexture,
         samples: 0,
       });
-      this.idRT = new THREE.WebGLRenderTarget(this.rtW, this.rtH, {
+      this.idRT = new THREE.WebGLRenderTarget(this.inkW, this.inkH, {
         minFilter: THREE.NearestFilter,
         magFilter: THREE.NearestFilter,
         type: THREE.UnsignedByteType,

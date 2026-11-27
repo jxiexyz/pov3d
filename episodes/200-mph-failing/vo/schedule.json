@@ -1,0 +1,181 @@
+{
+  "fps": 24,
+  "duration": 62.0,
+  "clips": [
+    {
+      "id": "d01",
+      "file": "d01.mp3",
+      "speaker": "maya",
+      "start": 0.85,
+      "volume": 1.18
+    },
+    {
+      "id": "d02",
+      "file": "d02.mp3",
+      "speaker": "alex",
+      "start": 4.35,
+      "volume": 1.15
+    },
+    {
+      "id": "d03",
+      "file": "d03.mp3",
+      "speaker": "maya",
+      "start": 7.75,
+      "volume": 1.18
+    },
+    {
+      "id": "d04",
+      "file": "d04.mp3",
+      "speaker": "alex",
+      "start": 11.8,
+      "volume": 1.18
+    },
+    {
+      "id": "d05",
+      "file": "d05.mp3",
+      "speaker": "maya",
+      "start": 14.3,
+      "volume": 1.18
+    },
+    {
+      "id": "d06",
+      "file": "d06.mp3",
+      "speaker": "maya",
+      "start": 18.25,
+      "volume": 1.18
+    },
+    {
+      "id": "d07",
+      "file": "d07.mp3",
+      "speaker": "alex",
+      "start": 19.85,
+      "volume": 1.15
+    },
+    {
+      "id": "d08",
+      "file": "d08.mp3",
+      "speaker": "maya",
+      "start": 20.65,
+      "volume": 1.2
+    },
+    {
+      "id": "d09",
+      "file": "d09.mp3",
+      "speaker": "alex",
+      "start": 23.0,
+      "volume": 1.15
+    },
+    {
+      "id": "d10",
+      "file": "d10.mp3",
+      "speaker": "maya",
+      "start": 26.05,
+      "volume": 1.2
+    },
+    {
+      "id": "d11",
+      "file": "d11.mp3",
+      "speaker": "alex",
+      "start": 28.35,
+      "volume": 1.2
+    },
+    {
+      "id": "d12",
+      "file": "d12.mp3",
+      "speaker": "maya",
+      "start": 30.25,
+      "volume": 1.2
+    },
+    {
+      "id": "d13",
+      "file": "d13.mp3",
+      "speaker": "alex",
+      "start": 32.95,
+      "volume": 1.25
+    },
+    {
+      "id": "d14",
+      "file": "d14.mp3",
+      "speaker": "maya",
+      "start": 34.45,
+      "volume": 1.22
+    },
+    {
+      "id": "d15",
+      "file": "d15.mp3",
+      "speaker": "alex",
+      "start": 37.1,
+      "volume": 1.2
+    },
+    {
+      "id": "d16",
+      "file": "d16.mp3",
+      "speaker": "maya",
+      "start": 39.7,
+      "volume": 1.24
+    },
+    {
+      "id": "d17",
+      "file": "d17.mp3",
+      "speaker": "maya",
+      "start": 40.95,
+      "volume": 1.24
+    },
+    {
+      "id": "d18",
+      "file": "d18.mp3",
+      "speaker": "maya",
+      "start": 43.15,
+      "volume": 1.25
+    },
+    {
+      "id": "d19",
+      "file": "d19.mp3",
+      "speaker": "maya",
+      "start": 45.8,
+      "volume": 1.25
+    },
+    {
+      "id": "d20",
+      "file": "d20.mp3",
+      "speaker": "alex",
+      "start": 47.3,
+      "volume": 1.25
+    },
+    {
+      "id": "d21",
+      "file": "d21.mp3",
+      "speaker": "maya",
+      "start": 48.35,
+      "volume": 1.26
+    },
+    {
+      "id": "d22",
+      "file": "d22.mp3",
+      "speaker": "maya",
+      "start": 50.25,
+      "volume": 1.22
+    },
+    {
+      "id": "d23",
+      "file": "d23.mp3",
+      "speaker": "alex",
+      "start": 52.35,
+      "volume": 1.25
+    },
+    {
+      "id": "d24",
+      "file": "d24.mp3",
+      "speaker": "maya",
+      "start": 53.3,
+      "volume": 1.25
+    },
+    {
+      "id": "d25",
+      "file": "d25.mp3",
+      "speaker": "alex",
+      "start": 55.9,
+      "volume": 1.2
+    }
+  ]
+}

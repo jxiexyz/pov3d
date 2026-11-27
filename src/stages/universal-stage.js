@@ -84,13 +84,13 @@ export class UniversalStage {
 
     // Mandatory POV convex fisheye + crisp Ligne Claire ink outlines
     this.baseFov = episode.fov ?? 124;
-    const rawFish = episode.post?.fisheye ?? 1.38;
+    const rawFish = episode.post?.fisheye ?? 1.46;
     this.fisheye = Math.max(0.35, rawFish);
 
     const inkCfg = episode.post?.ink;
     this.ink = inkCfg === false
       ? null
-      : { width: 2.35, strength: 1, color: 0x16151d, ...(typeof inkCfg === 'object' ? inkCfg : {}) };
+      : { width: 2.15, strength: 1, color: 0x16151d, ...(typeof inkCfg === 'object' ? inkCfg : {}) };
 
     this.defaultPov = episode.pov === false ? 'hide_all' : normPovMode(episode.defaultPov || 'none');
 

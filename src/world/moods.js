@@ -15,7 +15,7 @@ const base = {
     exposure: 1.02, contrast: 1.02, saturation: 1.08, temperature: 0.0, tint: 0.0,
     lift: [0, 0, 0], gain: [1, 1, 1],
     vignette: 0.0, grain: 0.0, bloom: 0.03, bloomThreshold: 0.90, ca: 0.0,
-    vhs: 0.0, letterbox: 0.0, sharpen: 0.08,
+    vhs: 0.0, letterbox: 0.0, sharpen: 0.0,
   },
   camera: { handheld: 0.28, fov: 72 },
   caption: { style: 'clean', highlight: '#fde047' },
