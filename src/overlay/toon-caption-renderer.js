@@ -41,12 +41,17 @@ export class ToonCaptionOverlayRenderer {
     beatDuration = 1,
     hud = null,
     globalTime = 0,
+    speedLines = 0,
   } = {}) {
     const ctx = this.ctx;
     const W = this.width;
     const H = this.height;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, W, H);
+
+    if (speedLines > 0.02) {
+      this._drawSpeedLines(clamp01(speedLines), globalTime);
+    }
 
     if (vignette > 0.005) {
       const grad = ctx.createRadialGradient(
@@ -201,60 +206,139 @@ export class ToonCaptionOverlayRenderer {
       this._drawStyledCaption(raw, { style: captionStyle, t: captionLocalTime, dur: captionDur, yFrac, highlight, speaker, globalTime });
       return;
     }
-    if (speaker) this._drawSpeakerTag(speaker, H * yFrac - Math.round(W * 0.075));
-    this._drawCleanCaption(raw, captionLocalTime, yFrac, highlight);
+    this._drawCleanCaption(raw, captionLocalTime, yFrac, highlight, speaker);
   }
 
   _tokens(raw, highlight, base = '#fffef7') {
-    const tokens = [];
+    // Parse *highlighted* spans while keeping punctuation attached to adjacent words (zero stray spaces before ! ? . ,)
+    const parts = [];
     const regex = /\*([^*]+)\*/g;
     let last = 0;
     let m;
     while ((m = regex.exec(raw)) !== null) {
-      if (m.index > last) for (const w of raw.slice(last, m.index).trim().split(/\s+/).filter(Boolean)) tokens.push({ word: w, color: base, hl: false });
-      for (const w of m[1].trim().split(/\s+/).filter(Boolean)) tokens.push({ word: w, color: highlight, hl: true });
+      if (m.index > last) parts.push({ text: raw.slice(last, m.index), color: base, hl: false });
+      parts.push({ text: m[1], color: highlight, hl: true });
       last = regex.lastIndex;
     }
-    if (last < raw.length) for (const w of raw.slice(last).trim().split(/\s+/).filter(Boolean)) tokens.push({ word: w, color: base, hl: false });
-    return tokens;
+    if (last < raw.length) parts.push({ text: raw.slice(last), color: base, hl: false });
+
+    const words = [];
+    let current = [];
+    const flush = () => {
+      if (current.length) {
+        words.push({
+          word: current.map((s) => s.text).join(''),
+          segs: current,
+          hl: current.some((s) => s.hl),
+          color: current.find((s) => s.hl)?.color || current[0].color,
+        });
+        current = [];
+      }
+    };
+    for (const p of parts) {
+      const pieces = p.text.split(/(\s+)/);
+      for (const piece of pieces) {
+        if (!piece) continue;
+        if (/^\s+$/.test(piece)) {
+          flush();
+        } else {
+          current.push({ text: piece, color: p.color, hl: p.hl });
+        }
+      }
+    }
+    flush();
+    return words;
   }
 
-  _drawCleanCaption(raw, captionLocalTime, yFrac, highlight = '#fde047') {
+  _drawWordToken(tok, x, y, { drawOutline = true, lw = 8, colorOverride = null, textOverride = null } = {}) {
+    const ctx = this.ctx;
+    if (textOverride != null) {
+      if (drawOutline) {
+        ctx.lineWidth = lw;
+        ctx.strokeStyle = '#16151d';
+        ctx.strokeText(textOverride, x + 2, y + 4);
+        ctx.strokeText(textOverride, x, y);
+      }
+      ctx.fillStyle = colorOverride || tok.color;
+      ctx.fillText(textOverride, x, y);
+      return;
+    }
+    let cx = x;
+    const segs = tok.segs || [{ text: tok.word, color: tok.color }];
+    if (drawOutline) {
+      ctx.lineWidth = lw;
+      ctx.strokeStyle = '#16151d';
+      ctx.strokeText(tok.word, x + 2, y + 4);
+      ctx.strokeText(tok.word, x, y);
+    }
+    for (const s of segs) {
+      ctx.fillStyle = colorOverride || s.color;
+      ctx.fillText(s.text, cx, y);
+      cx += ctx.measureText(s.text).width;
+    }
+  }
+
+  _wrapTokens(tokens, maxW) {
+    const ctx = this.ctx;
+    const spaceW = ctx.measureText(' ').width;
+    const measure = (arr) => arr.reduce((acc, tk, k) => acc + ctx.measureText(tk.word).width + (k ? spaceW : 0), 0);
+    if (measure(tokens) <= maxW || tokens.length <= 1) return [tokens];
+    let best = 1;
+    let bestDiff = Infinity;
+    for (let k = 1; k < tokens.length; k++) {
+      const w0 = measure(tokens.slice(0, k));
+      const w1 = measure(tokens.slice(k));
+      const over = Math.max(0, w0 - maxW) + Math.max(0, w1 - maxW);
+      const score = over * 4 + Math.abs(w0 - w1);
+      if (score < bestDiff) { bestDiff = score; best = k; }
+    }
+    return [tokens.slice(0, best), tokens.slice(best)];
+  }
+
+  _drawCleanCaption(raw, captionLocalTime, yFrac, highlight = '#fde047', speaker = null) {
     const ctx = this.ctx;
     const W = this.width;
     const H = this.height;
     ctx.save();
-    const fontSize = Math.max(24, Math.round(W * 0.052));
-    const maxTextW = W * 0.84;
-    ctx.font = `800 ${fontSize}px "DejaVu Sans", "Liberation Sans", Arial, sans-serif`;
+    let fontSize = Math.max(25, Math.round(W * 0.052));
+    const maxTextW = W * 0.86;
+    const setFont = (fs) => { ctx.font = `900 ${fs}px "DejaVu Sans", "Liberation Sans", Arial, sans-serif`; };
+    setFont(fontSize);
     const tokens = this._tokens(raw, highlight);
-    const fadeU = clamp01((Number.isFinite(captionLocalTime) ? captionLocalTime : 1.0) / 0.08);
-    const alpha = lerp(0.35, 1.0, easeOutCubic(fadeU));
-    const scale = lerp(0.95, 1.0, easeOutCubic(fadeU));
+    let lines = this._wrapTokens(tokens, maxTextW);
+    const spaceW = () => ctx.measureText(' ').width;
+    const measure = (arr) => arr.reduce((acc, tk, k) => acc + ctx.measureText(tk.word).width + (k ? spaceW() : 0), 0);
+    let widest = Math.max(...lines.map(measure));
+    if (widest > maxTextW) {
+      fontSize = Math.max(20, Math.floor(fontSize * (maxTextW / widest)));
+      setFont(fontSize);
+    }
+    const lineH = fontSize * 1.24;
+    const cy = H * yFrac - ((lines.length - 1) * lineH) * 0.5;
+
+    if (speaker) this._drawSpeakerTag(speaker, cy - lineH * 0.5 - fontSize * 0.72);
+
+    const fadeU = clamp01((Number.isFinite(captionLocalTime) ? captionLocalTime : 1.0) / 0.10);
+    const alpha = lerp(0.25, 1.0, easeOutCubic(fadeU));
+    const scale = lerp(0.94, 1.0, easeOutBack(fadeU));
     ctx.globalAlpha = alpha;
-    ctx.translate(W * 0.5, H * yFrac);
+    ctx.translate(W * 0.5, cy);
     ctx.scale(scale, scale);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    const spaceW = ctx.measureText(' ').width;
-    const fullStr = tokens.map((t) => t.word).join(' ');
-    const totalW = ctx.measureText(fullStr).width;
-    const fit = totalW > maxTextW ? maxTextW / totalW : 1;
-    ctx.scale(fit, 1);
-    let x = -totalW * 0.5;
-    const lw = Math.max(7, Math.round(fontSize * 0.22));
-    for (const tok of tokens) {
-      const w = ctx.measureText(tok.word).width;
-      // Crisp hard comic drop-offset + India-ink outline (zero muddy blur!)
-      ctx.lineWidth = lw;
-      ctx.strokeStyle = '#16151d';
-      ctx.strokeText(tok.word, x + 2, 4);
-      ctx.strokeText(tok.word, x, 0);
-      ctx.fillStyle = tok.color;
-      ctx.fillText(tok.word, x, 0);
-      x += w + spaceW;
-    }
+    const lw = Math.max(8, Math.round(fontSize * 0.24));
+    const sw = spaceW();
+    lines.forEach((line, li) => {
+      const totalW = measure(line);
+      let x = -totalW * 0.5;
+      const y = li * lineH;
+      for (const tok of line) {
+        const w = ctx.measureText(tok.word).width;
+        this._drawWordToken(tok, x, y, { drawOutline: true, lw });
+        x += w + sw;
+      }
+    });
     ctx.restore();
   }
 
@@ -263,35 +347,64 @@ export class ToonCaptionOverlayRenderer {
     const W = this.width;
     const name = speaker.name || speaker.id;
     if (!name) return;
-    const col = speaker.nameColor || (speaker.look?.top != null ? `#${speaker.look.top.toString(16).padStart(6, '0')}` : '#facc15');
+    const isAlex = speaker.isMC || String(speaker.id || name).toLowerCase() === 'alex';
+    const col = speaker.nameColor || (isAlex ? '#38bdf8' : (speaker.look?.top != null ? `#${speaker.look.top.toString(16).padStart(6, '0')}` : '#facc15'));
     ctx.save();
     const fs = Math.round(W * 0.030);
     ctx.font = `900 ${fs}px "DejaVu Sans", Arial, sans-serif`;
-    const tw = ctx.measureText(name.toUpperCase()).width;
-    const pw = tw + fs * 1.5;
-    const ph = fs * 1.65;
-    // Hard comic shadow + crisp outlined speech tag
+    const label = name.toUpperCase();
+    const tw = ctx.measureText(label).width;
+    const extraW = isAlex ? fs * 0.65 : 0;
+    const pw = tw + fs * 1.55 + extraW;
+    const ph = fs * 1.68;
+    const rx = W * 0.5 - pw / 2;
+    const ry = y - ph / 2;
+
+    // Hard comic offset shadow
     ctx.fillStyle = '#16151d';
     ctx.beginPath();
-    ctx.roundRect(W * 0.5 - pw / 2 + 2, y - ph / 2 + 3, pw, ph, ph / 2);
+    ctx.roundRect(rx + 2.5, ry + 3.5, pw, ph, ph / 2);
     ctx.fill();
 
-    ctx.fillStyle = col;
-    ctx.strokeStyle = '#16151d';
-    ctx.lineWidth = 3.5;
+    // Pill body + clean studio top gloss band
+    ctx.save();
     ctx.beginPath();
-    ctx.roundRect(W * 0.5 - pw / 2, y - ph / 2, pw, ph, ph / 2);
+    ctx.roundRect(rx, ry, pw, ph, ph / 2);
+    ctx.fillStyle = col;
     ctx.fill();
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillRect(rx, ry, pw, ph * 0.42);
+    ctx.restore();
+
+    ctx.strokeStyle = '#16151d';
+    ctx.lineWidth = 3.6;
+    ctx.beginPath();
+    ctx.roundRect(rx, ry, pw, ph, ph / 2);
     ctx.stroke();
+
+    // Signature amber POV dot for Alex MC branding
+    let textX = W * 0.5;
+    if (isAlex) {
+      const dotX = rx + fs * 0.72;
+      ctx.fillStyle = '#f97316';
+      ctx.strokeStyle = '#16151d';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(dotX, y, fs * 0.26, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      textX = W * 0.5 + fs * 0.24;
+    }
 
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    ctx.lineWidth = 4.5;
+    ctx.lineWidth = 4.6;
     ctx.strokeStyle = '#16151d';
-    ctx.strokeText(name.toUpperCase(), W * 0.5, y + 1);
-    ctx.fillText(name.toUpperCase(), W * 0.5, y + 1);
+    ctx.strokeText(label, textX, y + 1);
+    ctx.fillText(label, textX, y + 1);
     ctx.restore();
   }
 
@@ -300,26 +413,24 @@ export class ToonCaptionOverlayRenderer {
     const W = this.width;
     const H = this.height;
     const upper = style === 'pop' || style === 'bold';
-    const tokens = this._tokens(raw, highlight).map((tk) => ({ ...tk, word: upper ? tk.word.toUpperCase() : tk.word }));
+    const tokens = this._tokens(raw, highlight).map((tk) => ({
+      ...tk,
+      word: upper ? tk.word.toUpperCase() : tk.word,
+      segs: (tk.segs || [{ text: tk.word, color: tk.color, hl: tk.hl }]).map((s) => ({
+        ...s,
+        text: upper ? s.text.toUpperCase() : s.text,
+      })),
+    }));
     const weight = style === 'typewriter' ? 700 : 900;
     const family = style === 'typewriter' ? '"DejaVu Sans Mono", "Liberation Mono", monospace' : '"DejaVu Sans", "Liberation Sans", Arial, sans-serif';
-    let fontSize = Math.round(W * (style === 'bold' ? 0.066 : style === 'pop' ? 0.060 : style === 'typewriter' ? 0.044 : 0.05));
+    let fontSize = Math.round(W * (style === 'bold' ? 0.064 : style === 'pop' ? 0.058 : style === 'typewriter' ? 0.044 : 0.05));
     const maxW = W * 0.86;
     ctx.save();
     const setFont = (fs) => { ctx.font = `${weight} ${fs}px ${family}`; };
     setFont(fontSize);
     const spaceW = () => ctx.measureText(' ').width;
     const measure = (arr) => arr.reduce((acc, tk, k) => acc + ctx.measureText(tk.word).width + (k ? spaceW() : 0), 0);
-    let lines = [tokens];
-    if (measure(tokens) > maxW && tokens.length > 1) {
-      let best = 1;
-      let bestDiff = Infinity;
-      for (let k = 1; k < tokens.length; k++) {
-        const d = Math.abs(measure(tokens.slice(0, k)) - measure(tokens.slice(k)));
-        if (d < bestDiff) { bestDiff = d; best = k; }
-      }
-      lines = [tokens.slice(0, best), tokens.slice(best)];
-    }
+    let lines = this._wrapTokens(tokens, maxW);
     let widest = Math.max(...lines.map(measure));
     if (widest > maxW) { fontSize = Math.floor(fontSize * (maxW / widest)); setFont(fontSize); widest = Math.max(...lines.map(measure)); }
     const lineH = fontSize * 1.24;
@@ -405,14 +516,15 @@ export class ToonCaptionOverlayRenderer {
           else cursorPos = { x: x + w + 2, y };
         }
         const tx = -w / 2;
-        if (style !== 'boxed' && style !== 'typewriter') {
-          ctx.lineWidth = Math.max(7, Math.round(fontSize * 0.25));
-          ctx.strokeStyle = '#16151d';
-          ctx.strokeText(text, tx + 2, 4);
-          ctx.strokeText(text, tx, 0);
-        }
-        ctx.fillStyle = color;
-        ctx.fillText(text, tx, 0);
+        const drawOutline = style !== 'boxed' && style !== 'typewriter';
+        const strokeW = Math.max(7, Math.round(fontSize * 0.25));
+        const popActive = style === 'pop' && k === wordIdxAt && t < revealDur + 0.2;
+        this._drawWordToken(tk, tx, 0, {
+          drawOutline,
+          lw: strokeW,
+          colorOverride: popActive ? color : null,
+          textOverride: style === 'typewriter' ? text : null,
+        });
         ctx.restore();
         x += w + spaceW();
       }
@@ -510,6 +622,38 @@ export class ToonCaptionOverlayRenderer {
       ctx.fillText(opts.label || 'CAM 03', m + fs * 0.5, m * 1.6 + fs * 1.4);
       ctx.textAlign = 'right';
       ctx.fillText(ts, W - m - fs * 0.5, m * 1.6 + fs * 1.4);
+    }
+    ctx.restore();
+  }
+
+  _drawSpeedLines(intensity, globalTime) {
+    const ctx = this.ctx;
+    const W = this.width;
+    const H = this.height;
+    const cx = W * 0.5;
+    const cy = H * 0.44;
+    const maxR = Math.hypot(W, H) * 0.68;
+    const count = 28;
+    const tick = Math.floor(globalTime * 18);
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (let i = 0; i < count; i++) {
+      const h = Math.sin(i * 12.9898 + tick * 4.1414) * 43758.5453;
+      const frac = h - Math.floor(h);
+      if (frac > 0.35 + intensity * 0.55) continue;
+      const angle = (i / count) * Math.PI * 2 + (frac - 0.5) * 0.14;
+      const r0 = maxR * (0.58 + (1 - intensity) * 0.14 + (frac * 0.16));
+      const r1 = maxR * 1.06;
+      const x0 = cx + Math.cos(angle) * r0;
+      const y0 = cy + Math.sin(angle) * r0;
+      const x1 = cx + Math.cos(angle) * r1;
+      const y1 = cy + Math.sin(angle) * r1;
+      ctx.strokeStyle = `rgba(255, 255, 255, ${(0.22 + intensity * 0.34).toFixed(3)})`;
+      ctx.lineWidth = Math.max(1.5, (1.6 + frac * 2.2) * (W / 540));
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
     }
     ctx.restore();
   }

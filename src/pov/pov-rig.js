@@ -1,16 +1,18 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { clamp01, lerp } from '../utils/math.js';
+import { clamp, clamp01, easeOutBack, lerp } from '../utils/math.js';
 import { outlinedMesh, toonMat, makeCanvasTexture } from '../utils/toon-materials.js';
 import {
+  getAlexSleeveTexture,
   getRibbedCuffTexture,
   getWatchDialTexture,
   makeRoundedRectShape,
   makeRoundedPlaneGeometry,
 } from './pov-horror-kit.js';
+import { getAlexPovConfig } from '../characters/alex-profile.js';
 
 /**
- * LIGNE CLAIRE FIRST-PERSON POV ARM & PROP RIG (v2.1 — Anatomically Verified)
+ * LIGNE CLAIRE STUDIO FIRST-PERSON POV ARM & PROP RIG (Alex MC Edition v3.0)
  *
  * Local hand coordinate frame:
  *  - Origin (0,0,0) = wrist centre
@@ -20,13 +22,10 @@ import {
  *  - Left hand  (side = -1): thumb at +X, pinky at -X (exact mirror)
  *
  * Key guarantees:
+ *  - Canonical Alex MC branding: charcoal-navy bomber sleeve + amber-orange/cream stripe + iconic sky-blue watch
+ *  - Deterministic camera-velocity hand inertia lag, natural breathing micro-curl & eased pose transitions
  *  - Open-ended forearm cylinder tucked cleanly inside wrist capsule -> zero crease seam across wrist
- *  - Unified skin inkGroup in spread poses ('open', 'reach'); per-finger ink separation on curled
- *    phalanges in gripping poses ('grip_torch', 'fist', 'strap', 'phone')
- *  - Flashlight aimed directly at the foreground path/subject in camera space; volumetric beam +
- *    ground pool originate strictly at the glowing lens along the barrel axis
- *  - Phone sits cleanly upright in left palm with thumb hugging left bezel & fingertips on mid-right bezel
- *  - Metro strap ring hangs vertically straight up (+Y camera space) through the gripping right fingers
+ *  - Extended YouTube storytelling pose library (flashlight, phone, strap, sprint, reach, point_warn, shield_face, check_watch, wave_intro, knock_door, two_hand_phone, panic_grip)
  */
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -60,6 +59,18 @@ export const HAND_POSES = {
     f: [[0.08, 0.12, 0.08], [0.06, 0.10, 0.06], [0.10, 0.14, 0.08], [0.16, 0.18, 0.10]],
     spread: 0.11,
     thumb: { abd: -0.08, opp: 0.34, roll: 0.32, c: [0.10, 0.14] },
+  },
+  point: {
+    separated: true,
+    f: [[0.05, 0.06, 0.04], [1.42, 1.65, 1.05], [1.46, 1.68, 1.08], [1.48, 1.68, 1.06]],
+    spread: 0.02,
+    thumb: { abd: -0.68, opp: 0.68, roll: 0.32, c: [0.42, 0.34] },
+  },
+  shield: {
+    separated: false,
+    f: [[0.06, 0.08, 0.06], [0.05, 0.07, 0.05], [0.08, 0.10, 0.07], [0.12, 0.14, 0.09]],
+    spread: 0.06,
+    thumb: { abd: 0.22, opp: 0.20, roll: 0.18, c: [0.08, 0.10] },
   },
   grip_torch: {
     separated: true,
@@ -225,35 +236,44 @@ export function createArticulatedHand(skinMat, side = 1, id = 'pov_hand') {
 function createFlashlight() {
   // Local frame: barrel axis along +Y (head/lens toward +Y, tailcap toward -Y), origin = grip centre.
   const g = new THREE.Group();
-  const body = toonMat(0x3f4458, { steps: 2 });
-  const dark = toonMat(0x2a2e3c, { steps: 2 });
+  const body = toonMat(0x3a4258, { steps: 2 });
+  const dark = toonMat(0x222634, { steps: 2 });
+  const metal = toonMat(0x94a3b8, { steps: 2 });
+  const accent = toonMat(0xf97316, { steps: 1 });
   const addCyl = (rT, rB, h, mat, id, y) => {
-    const m = outlinedMesh(new THREE.CylinderGeometry(rT, rB, h, 20), mat, { outline: 0, inkGroup: id });
+    const m = outlinedMesh(new THREE.CylinderGeometry(rT, rB, h, 22), mat, { outline: 0, inkGroup: id });
     m.position.y = y;
     g.add(m);
     return m;
   };
   addCyl(0.0205, 0.0190, 0.175, body, 'pov_torch_barrel', 0.005);
-  addCyl(0.0215, 0.0215, 0.016, dark, 'pov_torch_tail', -0.088);
+  addCyl(0.0218, 0.0218, 0.018, dark, 'pov_torch_tail', -0.088);
   addCyl(0.0325, 0.0215, 0.042, body, 'pov_torch_neck', 0.112);
-  addCyl(0.0375, 0.0345, 0.036, dark, 'pov_torch_head', 0.148);
+  addCyl(0.0378, 0.0345, 0.032, dark, 'pov_torch_head', 0.146);
+  // Crisp metallic bezel ring near lens for high visual clarity against dark ground
+  addCyl(0.0384, 0.0380, 0.010, metal, 'pov_torch_bezel', 0.163);
+  // Tactile amber-orange thumb power switch button
+  const btn = outlinedMesh(new THREE.CylinderGeometry(0.0065, 0.0065, 0.008, 12), accent, { outline: 0, inkGroup: 'pov_torch_btn' });
+  btn.rotation.z = Math.PI / 2;
+  btn.position.set(-0.021, 0.072, 0.005);
+  g.add(btn);
 
   const lens = new THREE.Mesh(
-    new THREE.CircleGeometry(0.032, 22),
-    new THREE.MeshBasicMaterial({ color: 0xfff5b8 })
+    new THREE.CircleGeometry(0.033, 24),
+    new THREE.MeshBasicMaterial({ color: 0xfff7c2 })
   );
   lens.rotation.x = -Math.PI / 2;
-  lens.position.y = 0.1665;
+  lens.position.y = 0.169;
   lens.userData.inkGroup = 'pov_torch_lens';
   g.add(lens);
 
   const tip = new THREE.Object3D();
-  tip.position.y = 0.168;
+  tip.position.y = 0.170;
   g.add(tip);
   return { group: g, tip };
 }
 
-function createPhone(screenTex) {
+function createPhone(screenTex, caseColor = 0x1f2638) {
   // Real smartphone proportions (~76 x 154 mm). Screen faces local -Z.
   const g = new THREE.Group();
   const W = 0.076, H = 0.154, R = 0.012;
@@ -265,7 +285,12 @@ function createPhone(screenTex) {
     bevelThickness: 0.0014,
   });
   chassis.translate(0, 0, -0.00425);
-  g.add(outlinedMesh(chassis, toonMat(0x262a36, { steps: 2 }), { outline: 0, inkGroup: 'pov_phone_body' }));
+  g.add(outlinedMesh(chassis, toonMat(caseColor, { steps: 2 }), { outline: 0, inkGroup: 'pov_phone_body' }));
+
+  // Sleek side lock button detail
+  const sideBtn = outlinedMesh(new THREE.BoxGeometry(0.003, 0.018, 0.003), toonMat(0x64748b, { steps: 2 }), { outline: 0, inkGroup: 'pov_phone_btn' });
+  sideBtn.position.set(W * 0.5 + 0.0012, 0.024, 0);
+  g.add(sideBtn);
 
   const screenMat = new THREE.MeshBasicMaterial({ map: screenTex });
   const screen = new THREE.Mesh(makeRoundedPlaneGeometry(W - 0.007, H - 0.007, R - 0.003), screenMat);
@@ -276,13 +301,13 @@ function createPhone(screenTex) {
   return { group: g, screenMat };
 }
 
-function createWatch() {
-  // Local frame: wrist axis along Y; sky-blue dial angled toward outer-left/camera.
+export function createAlexWatch(watchStyle = {}, idPrefix = 'pov_watch') {
+  // Local frame: wrist axis along Y; luminous sky-blue dial angled toward outer-left/camera.
   const g = new THREE.Group();
   const strap = outlinedMesh(
-    new THREE.CylinderGeometry(0.030, 0.031, 0.020, 20),
-    toonMat(0x232634, { steps: 2 }),
-    { outline: 0, inkGroup: 'pov_watch_strap' }
+    new THREE.CylinderGeometry(0.0305, 0.0315, 0.021, 22),
+    toonMat(watchStyle.strapColor ?? 0x1e2230, { steps: 2 }),
+    { outline: 0, inkGroup: `${idPrefix}_strap` }
   );
   strap.scale.z = 0.80;
   g.add(strap);
@@ -292,20 +317,30 @@ function createWatch() {
   g.add(bezelHolder);
 
   const bezel = outlinedMesh(
-    new THREE.CylinderGeometry(0.019, 0.019, 0.009, 22),
-    toonMat(0x475066, { steps: 2 }),
-    { outline: 0, inkGroup: 'pov_watch_bezel' }
+    new THREE.CylinderGeometry(0.0195, 0.0195, 0.0095, 24),
+    toonMat(watchStyle.bezelColor ?? 0x64748b, { steps: 2 }),
+    { outline: 0, inkGroup: `${idPrefix}_bezel` }
   );
   bezel.rotation.x = Math.PI / 2;
   bezel.position.z = 0.025;
   bezelHolder.add(bezel);
 
-  const dial = new THREE.Mesh(
-    new THREE.CircleGeometry(0.016, 22),
-    new THREE.MeshBasicMaterial({ map: getWatchDialTexture() })
+  // Signature watch crown knob
+  const crown = outlinedMesh(
+    new THREE.CylinderGeometry(0.0032, 0.0032, 0.005, 10),
+    toonMat(0x94a3b8, { steps: 2 }),
+    { outline: 0, inkGroup: `${idPrefix}_crown` }
   );
-  dial.position.z = 0.030;
-  dial.userData.inkGroup = 'pov_watch_dial';
+  crown.rotation.z = Math.PI / 2;
+  crown.position.set(0.021, 0, 0.025);
+  bezelHolder.add(crown);
+
+  const dial = new THREE.Mesh(
+    new THREE.CircleGeometry(0.0165, 24),
+    new THREE.MeshBasicMaterial({ map: getWatchDialTexture(watchStyle) })
+  );
+  dial.position.z = 0.0302;
+  dial.userData.inkGroup = `${idPrefix}_dial`;
   bezelHolder.add(dial);
   return g;
 }
@@ -385,13 +420,13 @@ function createGroundPool() {
 
 /* ───────────────────────── ARM ASSEMBLY ───────────────────────── */
 
-function createArm(side, { skinMat, sleeveMat, cuffMat, id, watch = false }) {
+function createArm(side, { skinMat, sleeveMat, cuffMat, id, watch = false, watchStyle = {} }) {
   const group = new THREE.Group();
   const hand = createArticulatedHand(skinMat, side, `${id}_hand`);
   group.add(hand.root);
 
   const unitCyl = (rTop, rBot, mat, ink, openEnded = false) =>
-    outlinedMesh(new THREE.CylinderGeometry(rTop, rBot, 1, 20, 1, openEnded), mat, { outline: 0, inkGroup: ink });
+    outlinedMesh(new THREE.CylinderGeometry(rTop, rBot, 1, 22, 1, openEnded), mat, { outline: 0, inkGroup: ink });
 
   const sleeve = unitCyl(0.049, 0.068, sleeveMat, `${id}_sleeve`, false);
   const cuff = unitCyl(0.042, 0.045, cuffMat, `${id}_cuff`, false);
@@ -400,7 +435,7 @@ function createArm(side, { skinMat, sleeveMat, cuffMat, id, watch = false }) {
   forearmSkin.scale.z = 0.75;
   group.add(sleeve, cuff, forearmSkin);
 
-  const watchMesh = watch ? createWatch() : null;
+  const watchMesh = watch ? createAlexWatch(watchStyle, `${id}_watch`) : null;
   if (watchMesh) group.add(watchMesh);
 
   return { side, group, hand, sleeve, cuff, forearmSkin, watch: watchMesh };
@@ -432,18 +467,22 @@ function handBasis(fingers, back) {
 
 /* ───────────────────────── MAIN POV RIG ───────────────────────── */
 
-export function createLigneClairePOVRig(phoneTextures, {
-  sleeveColor = 0x3b4054,
-  cuffColor = null,
-  skinColor = 0xf7c598,
-  watch = true,
-} = {}) {
+export function createLigneClairePOVRig(phoneTextures, opts = {}) {
+  const cfg = getAlexPovConfig(opts);
   const rig = new THREE.Group();
-  const skinMat = toonMat(skinColor, { steps: 1 });
-  const sleeveMat = toonMat(sleeveColor, { steps: 2 });
-  const cuffMat = toonMat(0xffffff, { map: getRibbedCuffTexture(cuffColor ?? sleeveColor), steps: 2 });
+  const skinMat = toonMat(cfg.skinColor, { steps: 1 });
+  const accentHex = cfg.signatureStripe ? cfg.accentColor : null;
+  const pipingHex = cfg.signatureStripe ? cfg.pipingColor : null;
+  const sleeveMat = toonMat(0xffffff, {
+    map: getAlexSleeveTexture(cfg.sleeveColor, accentHex, pipingHex),
+    steps: 2,
+  });
+  const cuffMat = toonMat(0xffffff, {
+    map: getRibbedCuffTexture(cfg.cuffColor ?? cfg.sleeveColor, accentHex, pipingHex),
+    steps: 2,
+  });
 
-  const L = createArm(-1, { skinMat, sleeveMat, cuffMat, id: 'pov_l', watch });
+  const L = createArm(-1, { skinMat, sleeveMat, cuffMat, id: 'pov_l', watch: cfg.watch, watchStyle: cfg.watchStyle });
   const R = createArm(1, { skinMat, sleeveMat, cuffMat, id: 'pov_r', watch: false });
   rig.add(L.group, R.group);
 
@@ -456,7 +495,7 @@ export function createLigneClairePOVRig(phoneTextures, {
   // Smartphone mounted in left palm: sits forward of fingers (zero screen clipping!),
   // shifted toward thumb (+X_hand) so fingertips hook cleanly around the outer right bezel
   // and left thumb rests snugly on the left bezel.
-  const phone = createPhone(phoneTextures.blank);
+  const phone = createPhone(phoneTextures.blank, cfg.phoneCaseColor);
   L.hand.root.add(phone.group);
   phone.group.position.set(0.028, 0.096, -0.031);
   phone.group.rotation.set(0, 0, -0.56);
@@ -639,6 +678,146 @@ export function createLigneClairePOVRig(phoneTextures, {
           },
           R: { show: false },
         };
+      case 'point_warn': {
+        const jab = Math.sin(ctx.localTime * 6.5) * 0.014;
+        return {
+          L: {
+            show: true,
+            at: screenToCam(-0.56, -0.76, 0.36).add(V(0, sway(2, 1.8), 0)),
+            fingers: V(0.38, 0.80, -0.45),
+            back: V(-0.18, 0.30, 0.94),
+            fore: V(-0.44, -0.78, 0.44),
+            hand: HAND_POSES.open,
+            prop: null,
+          },
+          R: {
+            show: true,
+            at: screenToCam(0.24, -0.40, 0.42 - jab),
+            fingers: V(-0.16, 0.24, -0.96),
+            back: V(0.62, 0.72, 0.30),
+            fore: V(0.36, -0.60, 0.72),
+            hand: HAND_POSES.point,
+            prop: null,
+          },
+        };
+      }
+      case 'shield_face': {
+        const rise = smooth(clamp01(ctx.u / 0.28));
+        const tremble = Math.sin(ctx.time * 24) * 0.004;
+        return {
+          L: {
+            show: true,
+            at: screenToCam(lerp(-0.55, -0.26, rise) + tremble, lerp(-0.78, -0.18, rise), lerp(0.36, 0.31, rise)),
+            fingers: V(0.42, 0.86, -0.28),
+            back: V(-0.18, -0.16, -0.97),
+            fore: V(-0.48, -0.74, 0.46),
+            hand: HAND_POSES.shield,
+            prop: null,
+          },
+          R: {
+            show: true,
+            at: screenToCam(lerp(0.55, 0.28, rise) - tremble, lerp(-0.78, -0.22, rise), lerp(0.36, 0.32, rise)),
+            fingers: V(-0.44, 0.86, -0.26),
+            back: V(0.18, -0.16, -0.97),
+            fore: V(0.48, -0.74, 0.46),
+            hand: HAND_POSES.shield,
+            prop: null,
+          },
+        };
+      }
+      case 'check_watch': {
+        const lift = smooth(clamp01(ctx.u / 0.26));
+        return {
+          L: {
+            show: true,
+            at: screenToCam(lerp(-0.52, -0.08, lift), lerp(-0.80, -0.34, lift), lerp(0.36, 0.30, lift)),
+            fingers: V(0.88, 0.36, -0.30),
+            back: V(-0.12, 0.62, 0.77),
+            fore: V(-0.76, -0.50, 0.42),
+            hand: HAND_POSES.relaxed,
+            prop: null,
+          },
+          R: { show: false },
+        };
+      }
+      case 'wave_intro': {
+        const wave = Math.sin(ctx.localTime * 9.5);
+        return {
+          L: { show: false },
+          R: {
+            show: true,
+            at: screenToCam(0.30 + wave * 0.08, -0.30 + Math.abs(wave) * 0.03, 0.38),
+            fingers: V(-0.12 + wave * 0.36, 0.92, -0.18),
+            back: V(0.14, 0.12, -0.98),
+            fore: V(0.36, -0.82, 0.44),
+            hand: HAND_POSES.open,
+            prop: null,
+          },
+        };
+      }
+      case 'knock_door': {
+        const kWave = Math.max(0, Math.sin(ctx.localTime * 11.5));
+        const tap = Math.pow(kWave, 2.2);
+        return {
+          L: { show: false },
+          R: {
+            show: true,
+            at: screenToCam(0.24, -0.28 + tap * 0.03, 0.38 + tap * 0.08),
+            fingers: V(-0.12, 0.82, -0.56),
+            back: V(0.26, 0.42, 0.87),
+            fore: V(0.34, -0.74, 0.58),
+            hand: HAND_POSES.fist,
+            prop: null,
+          },
+        };
+      }
+      case 'two_hand_phone': {
+        const lift = ctx.phoneAlreadyUp ? 1 : smooth(clamp01(ctx.u / 0.22));
+        return {
+          L: {
+            show: true,
+            at: screenToCam(lerp(-0.50, -0.14, lift), lerp(-0.78, -0.34, lift), lerp(0.36, 0.28, lift)),
+            fingers: V(0.52, 0.80, -0.06),
+            back: V(0.06, -0.10, -1.0),
+            fore: V(-0.44, -0.78, 0.44),
+            hand: HAND_POSES.phone,
+            prop: 'phone',
+          },
+          R: {
+            show: true,
+            at: screenToCam(lerp(0.54, 0.22, lift), lerp(-0.80, -0.44, lift), lerp(0.36, 0.30, lift)),
+            fingers: V(-0.52, 0.78, -0.18),
+            back: V(-0.08, -0.12, -0.98),
+            fore: V(0.46, -0.76, 0.44),
+            hand: HAND_POSES.relaxed,
+            prop: null,
+          },
+        };
+      }
+      case 'panic_grip': {
+        const shakeX = Math.sin(ctx.time * 31) * 0.008;
+        const shakeY = Math.cos(ctx.time * 27) * 0.006;
+        return {
+          L: {
+            show: true,
+            at: screenToCam(-0.46 + shakeX, -0.54 + shakeY, 0.35),
+            fingers: V(0.34, 0.78, -0.52),
+            back: V(-0.42, 0.32, 0.85),
+            fore: V(-0.44, -0.78, 0.44),
+            hand: HAND_POSES.open,
+            prop: null,
+          },
+          R: {
+            show: true,
+            at: screenToCam(0.46 - shakeX, -0.54 - shakeY, 0.35),
+            fingers: V(-0.34, 0.78, -0.52),
+            back: V(0.42, 0.32, 0.85),
+            fore: V(0.44, -0.78, 0.44),
+            hand: HAND_POSES.open,
+            prop: null,
+          },
+        };
+      }
       default:
         return { L: { show: false }, R: { show: false } };
     }
@@ -669,17 +848,50 @@ export function createLigneClairePOVRig(phoneTextures, {
         return { ...a, at: a.at.clone().add(HIDE_DROP.clone().multiplyScalar(d)) };
       }
       if (!b.show) return { show: false };
-      const d = 1 - smooth((k - 0.5) * 2);
+      // Subtle eased overshoot settle when raising an arm/prop into view
+      const rise = easeOutBack(clamp01((k - 0.5) * 2));
+      const d = 1 - rise;
       return { ...b, at: b.at.clone().add(HIDE_DROP.clone().multiplyScalar(d)) };
     }
+    const ek = smooth(k);
     return {
       show: true,
-      at: a.at.clone().lerp(b.at, k),
-      q: a.q.clone().slerp(b.q, k),
-      fore: a.fore.clone().lerp(b.fore, k).normalize(),
-      hand: lerpPose(a.hand, b.hand, k),
+      at: a.at.clone().lerp(b.at, ek),
+      q: a.q.clone().slerp(b.q, ek),
+      fore: a.fore.clone().lerp(b.fore, ek).normalize(),
+      hand: lerpPose(a.hand, b.hand, ek),
       prop: b.prop,
     };
+  };
+
+  /** Applies subtle deterministic breathing micro-curl & camera-velocity inertia lag. */
+  const animateArmLife = (st, side, { time, camVel, walkPhase, walkAmp }) => {
+    if (!st.show) return st;
+    const breath = Math.sin(time * 2.1 + (side < 0 ? 0.3 : 1.1));
+    // Natural vertical breathing float + footstep sway when walking
+    const walkX = walkAmp ? Math.sin(walkPhase * 0.5) * 0.011 * walkAmp : 0;
+    const walkY = walkAmp ? Math.abs(Math.sin(walkPhase)) * -0.014 * walkAmp : 0;
+    // Camera-turn inertia: hands lag slightly opposite yaw/pitch turn velocity
+    const lagX = camVel ? clamp(-camVel.yaw * 0.022, -0.042, 0.042) : 0;
+    const lagY = camVel ? clamp(-camVel.pitch * 0.018, -0.032, 0.032) : 0;
+    const lagRoll = camVel ? clamp(-camVel.yaw * 0.08, -0.16, 0.16) : 0;
+
+    st.at.x += lagX + walkX;
+    st.at.y += lagY + walkY + breath * 0.0028;
+    if (Math.abs(lagRoll) > 1e-4) {
+      const qLag = new THREE.Quaternion().setFromEuler(new THREE.Euler(lagY * 1.4, lagX * 1.2, lagRoll));
+      st.q.premultiply(qLag);
+    }
+
+    // Subtle alive finger micro-flex on relaxed/open hands (never disrupts tight grips)
+    if (!st.hand.separated) {
+      const micro = breath * 0.035;
+      for (let i = 0; i < st.hand.f.length; i++) {
+        st.hand.f[i][0] += micro * (0.7 + i * 0.14);
+        st.hand.f[i][1] += micro * (0.9 + i * 0.12);
+      }
+    }
+    return st;
   };
 
   const applyArm = (arm, st) => {
@@ -747,6 +959,15 @@ export function createLigneClairePOVRig(phoneTextures, {
       stL = blendArm(resolveArm(prev.L), stL, k);
       stR = blendArm(resolveArm(prev.R), stR, k);
     }
+
+    const life = {
+      time: ctx.time,
+      camVel: p.camVel || null,
+      walkPhase: p.walkPhase ?? 0,
+      walkAmp: p.walkAmp ?? 0,
+    };
+    stL = animateArmLife(stL, -1, life);
+    stR = animateArmLife(stR, 1, life);
 
     applyArm(L, stL);
     applyArm(R, stR);

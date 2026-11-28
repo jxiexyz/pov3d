@@ -121,9 +121,10 @@ const compFrag = /* glsl */ `
     return d * 0.5 + 0.5;
   }
 
-  // True Ligne Claire screen-space edge detector:
-  // Steps in OUTPUT SCREEN UV (screenUv + o) and maps through fisheyeUv(...)
-  // so line thickness is 100% uniform in output pixels across the entire fisheye frame!
+  // Studio Ligne Claire hierarchical screen-space ink detector:
+  // Evaluates in OUTPUT SCREEN PIXELS through fisheyeUv(...) so pen weight stays
+  // uniform from center to fisheye periphery, while keeping outer silhouettes bold
+  // and interior surface creases refined & artifact-free (zero smudges on curved skin).
   float inkAtScreenRad(vec2 screenUv, float rad) {
     vec2 uv0 = fisheyeUv(screenUv);
     if (uv0.x <= 0.001 || uv0.x >= 0.999 || uv0.y <= 0.001 || uv0.y >= 0.999) return 0.0;
@@ -132,22 +133,21 @@ const compFrag = /* glsl */ `
     float d0 = linDepth(rawD0);
     vec3 n0 = texture2D(tInkN, uv0).xyz * 2.0 - 1.0;
     vec3 id0 = texture2D(tInkId, uv0).rgb;
-    float facing = clamp(abs(n0.z), 0.22, 1.0);
+    float facing = clamp(abs(n0.z), 0.24, 1.0);
 
     float eId = 0.0;
     float eDepth = 0.0;
     float eCrease = 0.0;
     float minD = d0;
+    float creaseRad = rad * 0.66;
 
     for (int k = 0; k < 8; k++) {
       float a = float(k) * 0.7853982;
-      vec2 off = vec2(cos(a), sin(a)) * uScreenTexel * rad;
-      vec2 uvk = fisheyeUv(screenUv + off);
-      uvk = clamp(uvk, vec2(0.001), vec2(0.999));
+      vec2 dir = vec2(cos(a), sin(a));
+      vec2 uvk = clamp(fisheyeUv(screenUv + dir * uScreenTexel * rad), vec2(0.001), vec2(0.999));
 
       vec3 id = texture2D(tInkId, uvk).rgb;
       float d = linDepth(texture2D(tInkD, uvk).x);
-      vec3 n = texture2D(tInkN, uvk).xyz * 2.0 - 1.0;
       minD = min(minD, d);
 
       vec3 diff = abs(id - id0);
@@ -155,16 +155,22 @@ const compFrag = /* glsl */ `
       eId = max(eId, idJump);
 
       float rel = abs(d - d0) / max(min(d, d0), 0.18);
-      eDepth = max(eDepth, smoothstep(0.08 / facing, 0.16 / facing, rel));
+      eDepth = max(eDepth, smoothstep(0.075 / facing, 0.15 / facing, rel));
 
-      if (rawD0 < 0.9999 && d < 55.0) {
-        eCrease = max(eCrease, smoothstep(0.56, 0.76, 1.0 - dot(n, n0)));
+      // Tighter inner radius & sharper angle gate for crisp architectural creases without skin smudges
+      if (rawD0 < 0.9999 && d0 < 48.0) {
+        vec2 uvc = clamp(fisheyeUv(screenUv + dir * uScreenTexel * creaseRad), vec2(0.001), vec2(0.999));
+        vec3 nc = texture2D(tInkN, uvc).xyz * 2.0 - 1.0;
+        eCrease = max(eCrease, smoothstep(0.62, 0.82, 1.0 - dot(nc, n0)));
       }
     }
 
-    float edge = max(eId, max(eDepth, eCrease * 0.88));
-    float distWeight = mix(1.0, 0.74, smoothstep(28.0, 115.0, minD));
-    return edge * distWeight;
+    float silhouette = max(eId, eDepth);
+    // Slight foreground ink presence for POV hands & close characters, refined thin lines in far background
+    float distWeight = mix(1.0, 0.56, smoothstep(14.0, 82.0, minD));
+    float creaseWeight = mix(0.76, 0.38, smoothstep(10.0, 46.0, minD));
+    float edge = max(silhouette * distWeight, eCrease * creaseWeight);
+    return edge;
   }
 
   float inkAtScreen(vec2 screenUv) {
@@ -211,13 +217,14 @@ const compFrag = /* glsl */ `
       float b = sampleSafe(baseUv - dir * uCA * 2.0).b;
       col = vec4(r, g, b, 1.0);
     } else {
-      // 4-tap supersampled scene fetch in output-pixel neighborhood for crisp inner texture lines
-      vec2 q = uScreenTexel * 0.25;
+      // 4-tap rotated-grid supersampled (RGSS) scene fetch in output-pixel neighborhood
+      // for razor-sharp diagonal road markings, horizons, and comic linework
+      vec2 sx = uScreenTexel;
       col = 0.25 * (
-        sampleSafe(fisheyeUv(uv + vec2(-q.x, -q.y))) +
-        sampleSafe(fisheyeUv(uv + vec2( q.x, -q.y))) +
-        sampleSafe(fisheyeUv(uv + vec2(-q.x,  q.y))) +
-        sampleSafe(fisheyeUv(uv + vec2( q.x,  q.y)))
+        sampleSafe(fisheyeUv(uv + vec2(-0.375, -0.125) * sx)) +
+        sampleSafe(fisheyeUv(uv + vec2( 0.125, -0.375) * sx)) +
+        sampleSafe(fisheyeUv(uv + vec2(-0.125,  0.375) * sx)) +
+        sampleSafe(fisheyeUv(uv + vec2( 0.375,  0.125) * sx))
       );
     }
 
@@ -323,13 +330,20 @@ export class PostPipeline {
     this.legacy = legacy;
     const canFloat = renderer.capabilities.isWebGL2 && renderer.extensions.has('EXT_color_buffer_float');
     const type = !legacy && canFloat ? THREE.HalfFloatType : THREE.UnsignedByteType;
-    const rtW = Math.round(W * supersample);
+    // Compensate for fisheye center magnification: guarantee crisp internal buffer resolution
+    // even at 540p output so roads, distant skylines, stars, and ink outlines never pixelate!
+    const effSceneSS = legacy ? supersample : Math.max(supersample, Math.min(2.6, 1800 / Math.max(1, H)));
+    const effInkSS = legacy ? Math.max(2.0, inkSupersample ?? supersample) : Math.max(2.0, inkSupersample ?? supersample, Math.min(3.0, 2160 / Math.max(1, H)));
+    const maxDim = 2560;
+    const clampScale = (s) => Math.min(s, maxDim / Math.max(W, H));
+    const sScene = clampScale(effSceneSS);
+    const sInk = clampScale(effInkSS);
+    const rtW = Math.round(W * sScene);
     this.rtW = rtW;
-    const rtH = Math.round(H * supersample);
+    const rtH = Math.round(H * sScene);
     this.rtH = rtH;
-    const inkSS = Math.max(2.0, inkSupersample ?? supersample);
-    this.inkW = Math.round(W * inkSS);
-    this.inkH = Math.round(H * inkSS);
+    this.inkW = Math.round(W * sInk);
+    this.inkH = Math.round(H * sInk);
     const maxSamples = renderer.capabilities.maxSamples || 0;
     this.sceneRT = new THREE.WebGLRenderTarget(rtW, rtH, {
       minFilter: THREE.LinearFilter,

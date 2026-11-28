@@ -2,17 +2,20 @@
 
 Deterministic **9:16 vertical** 3D cel-shaded First-Person POV Fisheye interactive horror & psychological thriller animation pipeline built with **Three.js (`MeshToonMaterial` + inverted-hull ink outlines)**, **WebGL barrel fisheye post-processing**, **Headless Chromium (Playwright)**, **24fps audio-driven lip-sync**, **44.1kHz stereo horror SFX**, and **FFmpeg**.
 
-## Ligne Claire × Convex Fisheye Edition (Default House Style)
+## Ligne Claire Studio × Alex MC Edition (Default House Style)
 
-All characters, POV hands/props, environments, sky domes, backdrops, and screen-space ink outlines now render in **Franco-Belgian Ligne Claire** style while preserving **strong first-person convex fisheye (`fov: 124`, `post.fisheye: 1.42`)**:
+All characters, POV hands/props, environments, sky domes, backdrops, and screen-space ink outlines render in **Franco-Belgian Ligne Claire Studio** style while preserving **strong first-person convex fisheye (`fov: 124`, `post.fisheye: 1.46`)**:
 
-- **Uniform India-Ink Key Plate (`PostPipeline`):** Object-ID + depth + crease normal edge pass rendered *after* fisheye distortion with 4× RGSS subpixel anti-aliasing so ink line weight stays crisp and uniform from center to warped edges.
-- **Flat Gouache Cel Shading (`toon-materials.js`):** Strict 2-step cel ramp (lit + warm shadow, zero specular/bloom mud) with clean graphic surface hatches (`textures.js`).
-- **Ligne Claire Characters & POV Rig (`toon-character.js`, `pov-horror-kit.js`):** Minimal dot eyes, clean line brows/mouths, hooded/collared comic silhouettes, wristwatch + dual-hand flashlight / iPhone POV rig.
-- **Showcase Benchmark (`episodes/ligne-claire-showcase/`):**
+- **Canonical MC Identity — Alex (`src/characters/alex-profile.js`):** Consistent YouTube protagonist branding across all episodes — charcoal-navy bomber jacket with amber-orange + cream stripe piping, iconic sky-blue analog wristwatch with orange second hand, `#38bdf8` MC speaker pill badge, and matching 3D character preset (`getAlexCharacterDef`).
+- **Hierarchical India-Ink Key Plate (`src/post/post-pipeline.js`):** Bold outer silhouettes & depth jumps with thinner interior surface creases (zero skin smudges), smooth distance tapering, and 9-tap subpixel AA evaluated in output screen pixels after fisheye distortion.
+- **2× HD Procedural Textures & Studio Cel Shading (`textures.js`, `toon-materials.js`):** 2× supersampled procedural Ligne Claire textures with `16×` anisotropic filtering and crisp cool-indigo 2/3-step gouache cel ramps.
+- **Fluid Animation & First-Person Inertia (`pov-rig.js`, `toon-character.js`, `universal-stage.js`):** Deterministic camera-velocity hand inertia lag, breathing micro-curl, 14+ Alex POV modes (`flashlight`, `phone_closeup`, `two_hand_phone`, `point_warn`, `shield_face`, `check_watch`, `wave_intro`, `knock_door`, `panic_grip`, ...), 24fps eased character gestures, eye-dart lead, speech-synced body punctuation, and phonetic multi-viseme lip-sync.
+- **Showcase & Thriller Benchmarks:**
   ```bash
   npm run ligne-claire         # Stills + contact sheet + determinism check
-  npm run ligne-claire:render  # Full 9:16 24fps MP4 render
+  npm run ligne-claire:hd      # Full 1080x1920 24fps MP4 render
+  npm run 200mph:stills        # 200-mph-failing stills + determinism check
+  npm run 200mph:hd            # Full 1080x1920 24fps MP4 render
   ```
 
 ## What's new: Universal POV engine (any genre / niche)

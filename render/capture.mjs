@@ -1,5 +1,6 @@
 // Deterministic headless Chromium frame capture for POV3D (multi-worker CPU parallel in `full` mode).
 import { chromium } from 'playwright-core';
+import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 
@@ -17,7 +18,13 @@ const width = Number(arg('w', 720));
 const height = Number(arg('h', 1280));
 const base = arg('url', 'http://127.0.0.1:5176');
 const workersArg = Number(arg('workers', Math.min(3, Math.max(1, os.cpus().length))));
-const chromePath = process.env.CHROME_PATH || '/usr/bin/chromium';
+const chromePath = [
+  process.env.CHROME_PATH,
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+  '/usr/bin/google-chrome',
+  '/usr/bin/google-chrome-stable',
+].find((p) => p && existsSync(p)) || '/usr/bin/chromium';
 
 const url = `${base}/render/index.html?episode=${encodeURIComponent(episode)}${framesArg ? `&frames=${framesArg}` : ''}&fps=${fps}&w=${width}&h=${height}`;
 

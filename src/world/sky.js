@@ -134,16 +134,16 @@ const frag = /* glsl */ `
       col += mix(uNebulaA, uNebulaB, n2) * neb * uNebula;
     }
 
-    // ── Crisp Ligne Claire dot stars ───────────────────────────
+    // ── Crisp Ligne Claire pinpoint stars (stays sharp even under strong fisheye) ──
     if (uStars > 0.001 && h > 0.02) {
-      vec3 sp = d * 135.0;
+      vec3 sp = d * 215.0;
       vec3 cell = floor(sp);
       float r = hash13(cell);
-      if (r > 0.968) {
+      if (r > 0.972) {
         vec3 center = cell + vec3(0.25) + 0.5 * vec3(hash13(cell + 1.3), hash13(cell + 7.1), hash13(cell + 3.7));
         float dist = length(sp - center);
-        float tw = 0.82 + 0.18 * sin(uTime * (1.8 + r * 3.0) + r * 60.0);
-        float star = (1.0 - smoothstep(0.16, 0.30, dist)) * tw;
+        float tw = 0.84 + 0.16 * sin(uTime * (1.8 + r * 3.0) + r * 60.0);
+        float star = (1.0 - smoothstep(0.08, 0.20, dist)) * tw;
         col = mix(col, vec3(1.0, 0.99, 0.94), clamp(star * uStars * smoothstep(0.02, 0.16, h), 0.0, 1.0));
       }
     }
@@ -185,7 +185,7 @@ const frag = /* glsl */ `
       float thr = 0.98 - uCloudCover * 0.56;
 
       float fillMask = cloudMaskAt(cp, h, thr);
-      vec2 e = vec2(0.016, 0.024) * uCloudScale;
+      vec2 e = vec2(0.013, 0.020) * uCloudScale;
       float dil = fillMask;
       dil = max(dil, cloudMaskAt(cp + vec2( e.x, 0.0), h, thr));
       dil = max(dil, cloudMaskAt(cp + vec2(-e.x, 0.0), h, thr));

@@ -11,7 +11,15 @@
     "showcase": "bash make.sh genre-showcase stills",
     "showcase:render": "bash make.sh genre-showcase full",
     "ligne-claire": "bash make.sh ligne-claire-showcase stills 230 24 720x1280",
-    "ligne-claire:render": "bash make.sh ligne-claire-showcase full 230 24 720x1280"
+    "ligne-claire:render": "bash make.sh ligne-claire-showcase full 230 24 720x1280",
+    "ligne-claire:hd": "bash make.sh ligne-claire-showcase full 230 24 1080x1920",
+    "200mph:stills": "bash make.sh 200-mph-failing stills 1488 24 720x1280",
+    "200mph:render": "bash make.sh 200-mph-failing full 1488 24 720x1280",
+    "200mph:hd": "bash make.sh 200-mph-failing full 1488 24 1080x1920",
+    "moto:stills": "bash make.sh moto-night-30s stills 720 24 540x960",
+    "moto:540p": "bash make.sh moto-night-30s full 720 24 540x960",
+    "moto:hd": "bash make.sh moto-night-30s full 720 24 1080x1920",
+    "preview": "node render/preview-server.mjs"
   },
   "dependencies": {
     "express": "^4.21.2",

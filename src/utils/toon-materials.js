@@ -15,7 +15,7 @@ let _gradientMap4 = null;
 export function getToonGradientMap(steps = 2) {
   if (steps === 1) {
     if (_gradientMap1) return _gradientMap1;
-    const data = new Uint8Array([250, 249, 252, 255, 255, 255, 255, 255]);
+    const data = new Uint8Array([252, 251, 255, 255, 255, 255, 255, 255]);
     const tex = new THREE.DataTexture(data, 2, 1, THREE.RGBAFormat);
     tex.minFilter = THREE.NearestFilter;
     tex.magFilter = THREE.NearestFilter;
@@ -26,8 +26,9 @@ export function getToonGradientMap(steps = 2) {
   }
   if (steps === 2) {
     if (_gradientMap2) return _gradientMap2;
+    // Studio Ligne Claire 2-step gouache: cool-indigo shadow (~79%) + crisp bright local color (100%)
     const data = new Uint8Array([
-      212, 208, 220, 255,
+      198, 194, 214, 255,
       255, 255, 255, 255,
     ]);
     const tex = new THREE.DataTexture(data, 2, 1, THREE.RGBAFormat);
@@ -41,9 +42,9 @@ export function getToonGradientMap(steps = 2) {
   if (steps === 4) {
     if (_gradientMap4) return _gradientMap4;
     const data = new Uint8Array([
-      188, 185, 198, 255,
-      218, 216, 225, 255,
-      242, 241, 246, 255,
+      176, 174, 194, 255,
+      210, 208, 224, 255,
+      240, 239, 246, 255,
       255, 255, 255, 255,
     ]);
     const tex = new THREE.DataTexture(data, 4, 1, THREE.RGBAFormat);
@@ -55,9 +56,10 @@ export function getToonGradientMap(steps = 2) {
     return tex;
   }
   if (_gradientMap3) return _gradientMap3;
+  // Studio 3-step comic cel: cool shadow (76%) -> clean midtone (93%) -> crisp highlight (100%)
   const data = new Uint8Array([
-    204, 200, 214, 255,
-    238, 237, 243, 255,
+    190, 186, 208, 255,
+    236, 235, 243, 255,
     255, 255, 255, 255,
   ]);
   const tex = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);

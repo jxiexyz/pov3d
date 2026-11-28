@@ -13,6 +13,7 @@ import {
   createIPhoneScreenTextures,
 } from '../pov/pov-horror-kit.js';
 import { createLigneClairePOVRig } from '../pov/pov-rig.js';
+import { getAlexPovConfig } from '../characters/alex-profile.js';
 import { outlinedMesh, toonMat } from '../utils/toon-materials.js';
 
 /**
@@ -129,22 +130,16 @@ export class UniversalStage {
     }
     this._resolveActorTimeline();
 
-    // ── POV rig (Anatomical Ligne Claire first-person hands, watch, phone & flashlight) ──
+    // ── POV rig (Canonical Alex MC Ligne Claire first-person hands, watch, phone & flashlight) ──
     this.pov = null;
     if (episode.pov !== false) {
       const pcfg = !episode.pov || episode.pov === true ? {} : episode.pov;
+      const alexCfg = getAlexPovConfig(pcfg);
       const phoneTex = createIPhoneScreenTextures(pcfg.phone || {});
-      const sleeveHex = pcfg.sleeveColor ?? 0x3b4054;
-      const skinHex = pcfg.skinColor ?? 0xf7c598;
-      this.pov = createLigneClairePOVRig(phoneTex, {
-        sleeveColor: sleeveHex,
-        cuffColor: pcfg.cuffColor ?? 0x2f3446,
-        skinColor: skinHex,
-        watch: pcfg.watch !== false,
-      });
+      this.pov = createLigneClairePOVRig(phoneTex, alexCfg);
       this.pov.attach(camera, scene);
 
-      this.povBody = pcfg.body === true ? this._buildPovBody(pcfg) : null;
+      this.povBody = pcfg.body === true ? this._buildPovBody(alexCfg) : null;
       if (this.povBody) this.pov.rig.add(this.povBody);
     }
     scene.add(camera);
@@ -501,7 +496,7 @@ export class UniversalStage {
     return m === undefined ? this.defaultPov : normPovMode(m);
   }
 
-  _applyPov(i, lt, globalTime) {
+  _applyPov(i, lt, globalTime, camVel = null, walkPhase = 0, walkAmp = 0) {
     if (!this.pov) return;
     const b = this.beats[i];
     const mode = this._beatPovMode(b);
@@ -533,6 +528,9 @@ export class UniversalStage {
       phoneAlreadyUp: Boolean(b.phoneAlreadyUp),
       flicker: this._flickerGate ?? 1,
       flashlightIntensity: b.flashlightIntensity ?? 6.5,
+      camVel,
+      walkPhase,
+      walkAmp,
     });
   }
 
@@ -541,23 +539,39 @@ export class UniversalStage {
     return ctx ? this.envs.get(ctx.envKey) : null;
   }
 
-  _mouthLevel(id, beat, lt, frameIndex, d) {
-    const lip = this.ep.lipsync?.[id];
-    if (Array.isArray(lip)) {
-      const v = lip[clamp(frameIndex, 0, lip.length - 1)] || 0;
-      return v > 0.65 ? 3 : v > 0.35 ? 2 : v > 0.08 ? 1 : 0;
-    }
+  _mouthState(id, beat, lt, frameIndex, d) {
+    let cueText = null;
+    let cueLt = 0;
+    let cueDur = 1;
     if (Array.isArray(beat.captions)) {
       for (const cue of beat.captions) {
         if (cue.who !== id) continue;
         const cs = cue.start ?? 0;
         const ce = cue.end ?? (beat.end - beat.start);
-        if (lt < cs || lt >= ce) continue;
-        return speechMouth(cue.text || '', lt - cs, (ce - cs) * 0.92, seedFromString(id));
+        if (lt >= cs && lt < ce) {
+          cueText = cue.text || '';
+          cueLt = lt - cs;
+          cueDur = Math.max(0.05, (ce - cs) * 0.92);
+          break;
+        }
       }
     }
-    if (d.speak) return Math.round(Math.abs(Math.sin(lt * 11 + Math.sin(lt * 3.7) * 2)) * 2.4);
-    return 0;
+    const viseme = cueText ? speechViseme(cueText, cueLt, cueDur, seedFromString(id)) : 'ah';
+    const lip = this.ep.lipsync?.[id];
+    if (Array.isArray(lip)) {
+      const v = lip[clamp(frameIndex, 0, lip.length - 1)] || 0;
+      const mouth = v > 0.65 ? 3 : v > 0.35 ? 2 : v > 0.08 ? 1 : 0;
+      return { mouth, viseme };
+    }
+    if (cueText != null) {
+      return { mouth: speechMouth(cueText, cueLt, cueDur, seedFromString(id)), viseme };
+    }
+    if (d.speak) {
+      const mouth = Math.round(Math.abs(Math.sin(lt * 11 + Math.sin(lt * 3.7) * 2)) * 2.4);
+      const shapes = ['ah', 'ee', 'oo', 'fv'];
+      return { mouth, viseme: shapes[Math.floor(lt * 7) % shapes.length] };
+    }
+    return { mouth: 0, viseme: 'ah' };
   }
 
   evaluateBeat(beat, localTime, globalTime, frameIndex = 0) {
@@ -668,6 +682,16 @@ export class UniversalStage {
     // ── Camera ────────────────────────────────────────
     const tr = this.camTrack[i];
     const base = this._camBase(i, lt);
+    // Pure deterministic camera angular velocity for first-person hand inertia lag
+    const dtVel = 1 / this.fps;
+    const prevBase = lt >= dtVel ? this._camBase(i, lt - dtVel) : base;
+    const yawOf = (b0) => Math.atan2(b0.look[0] - b0.pos[0], b0.look[2] - b0.pos[2]);
+    const pitchOf = (b0) => Math.atan2(b0.look[1] - b0.pos[1], Math.hypot(b0.look[0] - b0.pos[0], b0.look[2] - b0.pos[2]));
+    const camVel = {
+      yaw: wrapPi(yawOf(base) - yawOf(prevBase)) / dtVel,
+      pitch: (pitchOf(base) - pitchOf(prevBase)) / dtVel,
+    };
+
     const hh = (tr.handheld ?? mood.camera.handheld ?? 0.24);
     const seed = 3.3;
     const hx = fbm1(globalTime * 0.55, seed) * 0.022 * hh;
@@ -675,11 +699,15 @@ export class UniversalStage {
     const hz = fbm1(globalTime * 0.45, seed + 2) * 0.014 * hh;
     let bobY = 0;
     let bobX = 0;
+    let walkPhase = 0;
+    let walkAmp = 0;
     if (tr.walk || beat.sprintBob) {
       const style = tr.walk === 'run' || beat.sprintBob ? 'run' : 'walk';
       const f = style === 'run' ? 2.6 : 1.8;
-      bobY = Math.abs(Math.sin(globalTime * Math.PI * f)) * (style === 'run' ? 0.055 : 0.024);
-      bobX = Math.sin(globalTime * Math.PI * f * 0.5) * (style === 'run' ? 0.026 : 0.013);
+      walkPhase = globalTime * Math.PI * f;
+      walkAmp = style === 'run' ? 1.5 : 1.0;
+      bobY = Math.abs(Math.sin(walkPhase)) * (style === 'run' ? 0.055 : 0.024);
+      bobX = Math.sin(walkPhase * 0.5) * (style === 'run' ? 0.026 : 0.013);
     }
     let shakeAmt = 0;
     if (typeof tr.shake === 'number') shakeAmt = tr.shake;
@@ -715,7 +743,7 @@ export class UniversalStage {
     this.camera.updateMatrixWorld();
     const camPos = this.camera.position;
 
-    // ── Actors (face, head look, lip-sync) ───────────
+    // ── Actors (face, head look, eye-dart lead, viseme lip-sync) ───────────
     for (const [id, a] of this.actors) {
       const st = states.get(id);
       if (!st.visible) continue;
@@ -738,10 +766,16 @@ export class UniversalStage {
       };
       const cur = angles(st.look);
       const prev = angles(st.lookPrev);
-      const lk = st.look === st.lookPrev ? 1 : smoothRange(0, d.lookBlend ?? 0.45, lt);
+      const blendDur = d.lookBlend ?? 0.45;
+      const lk = st.look === st.lookPrev ? 1 : smoothRange(0, blendDur, lt);
+      // Natural eye-dart lead: eyes snap toward the new target ~2.2x faster than the head turns!
+      const eyeLeadK = st.look === st.lookPrev ? 1 : smoothRange(0, blendDur * 0.42, lt);
       const yaw = lerp(prev.yaw, cur.yaw, lk);
       const pitch = lerp(prev.pitch, cur.pitch, lk);
+      const dartX = clamp(-(cur.yaw - yaw) * 1.4, -0.75, 0.75) * (1 - lk);
+      const dartY = clamp((cur.pitch - pitch) * 1.2, -0.5, 0.5) * (1 - lk);
       const blink = a.ch.isBlinking(globalTime) || (st.emotionChanged && lt < 0.09) || (d.blinkAt != null && lt >= d.blinkAt && lt < d.blinkAt + 0.12);
+      const ms = this._mouthState(id, beat, lt, frameIndex, d);
       a.ch.apply({
         t: globalTime,
         gesture: st.gesture,
@@ -750,12 +784,13 @@ export class UniversalStage {
         walk: st.walk,
         pose: st.pose,
         emotion: st.emotion,
-        mouth: this._mouthLevel(id, beat, lt, frameIndex, d),
+        mouth: ms.mouth,
+        viseme: ms.viseme,
         blink,
         headYaw: yaw,
         headPitch: pitch,
-        lookX: lerp(prev.eyeX, cur.eyeX, lk),
-        lookY: lerp(prev.eyeY, cur.eyeY, lk),
+        lookX: clamp(lerp(prev.eyeX, cur.eyeX, eyeLeadK) + dartX, -1, 1),
+        lookY: clamp(lerp(prev.eyeY, cur.eyeY, eyeLeadK) + dartY, -1, 1),
         anim: st.anim,
         animU: st.animU,
         hold: st.hold,
@@ -770,7 +805,7 @@ export class UniversalStage {
     for (const [type, w] of this.weathers) w.update(globalTime, camPos, type === ctx.weather ? ctx.weatherIntensity : 0);
 
     // ── POV rig ──────────────────────────────────────
-    this._applyPov(i, lt, globalTime);
+    this._applyPov(i, lt, globalTime, camVel, walkPhase, walkAmp);
 
     // ── FX: fades, flashes, eyelid blink ─────────────
     const fx = beat.fx || {};
@@ -846,6 +881,32 @@ export function speechMouth(text, t, dur, seed = 0) {
     }
   }
   return 0;
+}
+
+/** Deterministic phonetic viseme ('ah' | 'ee' | 'oo' | 'fv') derived from spoken text & timestamp. */
+export function speechViseme(text, t, dur, seed = 0) {
+  const clean = String(text || '').replace(/[*]/g, '').trim();
+  if (!clean || t < 0 || t >= dur) return 'ah';
+  const words = clean.split(/\s+/).filter(Boolean);
+  const weights = words.map((w) => w.replace(/[^A-Za-z0-9\u00C0-\u024F]/g, '').length + 2);
+  const total = weights.reduce((a, b) => a + b, 0);
+  let acc = 0;
+  for (let k = 0; k < words.length; k++) {
+    const w0 = (acc / total) * dur;
+    acc += weights[k];
+    const w1 = (acc / total) * dur;
+    if (t < w1) {
+      const letters = words[k].toLowerCase().replace(/[^a-z]/g, '');
+      if (!letters) return 'ah';
+      const wu = clamp01((t - w0) / Math.max(1e-3, w1 - w0));
+      const ch = letters[Math.min(letters.length - 1, Math.floor(wu * letters.length))];
+      if (ch === 'o' || ch === 'u' || ch === 'w' || ch === 'q') return 'oo';
+      if (ch === 'e' || ch === 'i' || ch === 'y' || ch === 's' || ch === 'z') return 'ee';
+      if (ch === 'f' || ch === 'v') return 'fv';
+      return ((k + Math.round(seed)) % 5 === 0) ? 'ee' : 'ah';
+    }
+  }
+  return 'ah';
 }
 
 export { SKY_PRESETS };

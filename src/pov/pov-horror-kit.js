@@ -37,66 +37,196 @@ export function makeRoundedPlaneGeometry(w, h, r) {
 }
 
 let _ribbedCuffCache = new Map();
-export function getRibbedCuffTexture(baseHex = 0x2f3648) {
-  if (_ribbedCuffCache.has(baseHex)) return _ribbedCuffCache.get(baseHex);
+export function getRibbedCuffTexture(baseHex = 0x1e2436, accentHex = 0xf97316, pipingHex = 0xfef3c7) {
+  const key = `${baseHex}|${accentHex ?? 'none'}|${pipingHex ?? 'none'}`;
+  if (_ribbedCuffCache.has(key)) return _ribbedCuffCache.get(key);
   const baseCol = new THREE.Color(baseHex);
   const fill = `#${baseCol.getHexString()}`;
   const shadeCol = baseCol.clone().offsetHSL(0, 0, -0.08);
   const shade = `#${shadeCol.getHexString()}`;
-  const tex = makeCanvasTexture(256, 64, (ctx, W, H) => {
+  const tex = makeCanvasTexture(512, 128, (ctx, W, H) => {
     ctx.fillStyle = fill;
     ctx.fillRect(0, 0, W, H);
     // Subtle underside comic shadow band
     ctx.fillStyle = shade;
     ctx.fillRect(W * 0.55, 0, W * 0.45, H);
+    // Signature Alex varsity/bomber cuff accent stripe (amber-orange + cream pinstripe)
+    if (accentHex != null) {
+      const acc = `#${new THREE.Color(accentHex).getHexString()}`;
+      const pipe = pipingHex != null ? `#${new THREE.Color(pipingHex).getHexString()}` : '#fef3c7';
+      ctx.fillStyle = acc;
+      ctx.fillRect(0, H * 0.42, W, H * 0.22);
+      ctx.fillStyle = pipe;
+      ctx.fillRect(0, H * 0.34, W, H * 0.06);
+      ctx.fillRect(0, H * 0.66, W, H * 0.06);
+      ctx.strokeStyle = '#16151d';
+      ctx.lineWidth = 4;
+      for (const y of [H * 0.34, H * 0.42, H * 0.64, H * 0.72]) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+      }
+    }
     // Crisp Ligne Claire rib ink lines
     ctx.strokeStyle = '#16151d';
-    ctx.lineWidth = 4;
-    const ribs = 14;
+    ctx.lineWidth = 4.5;
+    const ribs = 16;
     for (let i = 0; i < ribs; i++) {
       const x = (i + 0.5) * (W / ribs);
       ctx.beginPath();
-      ctx.moveTo(x, 6);
-      ctx.lineTo(x, H - 6);
+      ctx.moveTo(x, 8);
+      ctx.lineTo(x, H - 8);
       ctx.stroke();
     }
   });
-  _ribbedCuffCache.set(baseHex, tex);
+  _ribbedCuffCache.set(key, tex);
   return tex;
 }
 
-let _watchDialTex = null;
-export function getWatchDialTexture() {
-  if (_watchDialTex) return _watchDialTex;
-  _watchDialTex = makeCanvasTexture(128, 128, (ctx, W, H) => {
+const _sleeveTexCache = new Map();
+/**
+ * Alex signature bomber/hoodie forearm sleeve texture:
+ * Clean flat gouache navy/charcoal fabric with crisp stitched outer stripe & subtle comic seam lines.
+ */
+export function getAlexSleeveTexture(baseHex = 0x262d42, accentHex = 0xf97316, pipingHex = 0xfef3c7) {
+  const key = `${baseHex}|${accentHex ?? 'none'}|${pipingHex ?? 'none'}`;
+  if (_sleeveTexCache.has(key)) return _sleeveTexCache.get(key);
+  const baseCol = new THREE.Color(baseHex);
+  const fill = `#${baseCol.getHexString()}`;
+  const darkFill = `#${baseCol.clone().offsetHSL(0, 0.02, -0.05).getHexString()}`;
+  const tex = makeCanvasTexture(512, 512, (ctx, W, H) => {
+    ctx.fillStyle = fill;
+    ctx.fillRect(0, 0, W, H);
+    // Subtle outer-panel tone split
+    ctx.fillStyle = darkFill;
+    ctx.fillRect(W * 0.52, 0, W * 0.48, H);
+    // Subtle Ligne Claire seam & fabric fold ticks near cuff
+    ctx.strokeStyle = '#16151d';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.52, 0);
+    ctx.lineTo(W * 0.52, H);
+    ctx.stroke();
+    // Signature Alex racing/channel stripe band running cleanly along sleeve near cuff
+    if (accentHex != null) {
+      const acc = `#${new THREE.Color(accentHex).getHexString()}`;
+      const pipe = pipingHex != null ? `#${new THREE.Color(pipingHex).getHexString()}` : '#fef3c7';
+      const bandY = H * 0.08;
+      const bandH = H * 0.095;
+      ctx.fillStyle = acc;
+      ctx.fillRect(0, bandY, W, bandH);
+      ctx.fillStyle = pipe;
+      ctx.fillRect(0, bandY - 12, W, 10);
+      ctx.strokeStyle = '#16151d';
+      ctx.lineWidth = 5;
+      for (const y of [bandY - 12, bandY, bandY + bandH]) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+      }
+    }
+    // Crisp minimal Ligne Claire cloth fold strokes
+    ctx.strokeStyle = '#16151d';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    for (const [x0, y0, x1, y1] of [[72, 165, 138, 178], [290, 210, 365, 198], [110, 310, 176, 298]]) {
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo((x0 + x1) * 0.5, (y0 + y1) * 0.5 - 6, x1, y1);
+      ctx.stroke();
+    }
+  });
+  _sleeveTexCache.set(key, tex);
+  return tex;
+}
+
+const _watchDialCache = new Map();
+export function getWatchDialTexture(style = {}) {
+  const dialColor = style.dialColor || '#7dd3fc';
+  const dialHighlight = style.dialHighlight || '#e0f2fe';
+  const secondHandColor = style.secondHandColor || '#f97316';
+  const key = `${dialColor}|${dialHighlight}|${secondHandColor}`;
+  if (_watchDialCache.has(key)) return _watchDialCache.get(key);
+  const tex = makeCanvasTexture(256, 256, (ctx, W, H) => {
     const cx = W * 0.5;
     const cy = H * 0.5;
-    // Sky-blue Ligne Claire watch dial matching reference illustration
-    ctx.fillStyle = '#93c5fd';
+    const R = W * 0.45;
+    // Signature Alex luminous sky-blue watch dial
+    ctx.fillStyle = dialColor;
     ctx.beginPath();
-    ctx.arc(cx, cy, W * 0.46, 0, Math.PI * 2);
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
     ctx.fill();
-    // Crisp white comic reflection crescent
-    ctx.fillStyle = '#dbeafe';
+
+    // Crisp diagonal comic glass glare band
+    ctx.save();
     ctx.beginPath();
-    ctx.arc(cx - 10, cy - 10, W * 0.22, 0, Math.PI * 2);
+    ctx.arc(cx, cy, R - 4, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = dialHighlight;
+    ctx.beginPath();
+    ctx.moveTo(cx - R, cy - R * 0.15);
+    ctx.lineTo(cx + R * 0.15, cy - R);
+    ctx.lineTo(cx + R * 0.55, cy - R);
+    ctx.lineTo(cx - R, cy + R * 0.25);
+    ctx.closePath();
     ctx.fill();
-    // Dark ink rim + hands
+    ctx.restore();
+
+    // 12 crisp hour indices (cardinal ticks bolder)
     ctx.strokeStyle = '#16151d';
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.arc(cx, cy, W * 0.44, 0, Math.PI * 2);
-    ctx.stroke();
     ctx.lineCap = 'round';
-    ctx.lineWidth = 6;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 - Math.PI * 0.5;
+      const major = i % 3 === 0;
+      const r0 = R * (major ? 0.68 : 0.78);
+      const r1 = R * 0.89;
+      ctx.lineWidth = major ? 7 : 4;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+      ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+      ctx.stroke();
+    }
+
+    // Dark ink outer dial bezel ring
+    ctx.strokeStyle = '#16151d';
+    ctx.lineWidth = 11;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Hour & minute hands
+    ctx.strokeStyle = '#16151d';
+    ctx.lineWidth = 10;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
-    ctx.lineTo(cx - 6, cy - 26);
+    ctx.lineTo(cx - 12, cy - 52);
+    ctx.stroke();
+    ctx.lineWidth = 8;
+    ctx.beginPath();
     ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + 22, cy - 4);
+    ctx.lineTo(cx + 50, cy - 16);
+    ctx.stroke();
+
+    // Iconic Alex orange second hand + center pin
+    ctx.strokeStyle = secondHandColor;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 12, cy + 14);
+    ctx.lineTo(cx + 38, cy + 44);
+    ctx.stroke();
+
+    ctx.fillStyle = secondHandColor;
+    ctx.strokeStyle = '#16151d';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+    ctx.fill();
     ctx.stroke();
   });
-  return _watchDialTex;
+  _watchDialCache.set(key, tex);
+  return tex;
 }
 
 /**

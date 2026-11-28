@@ -5,11 +5,12 @@ import { EASE } from '../core/timeline.js';
 import { fbm1 } from '../core/noise.js';
 import { createSkyDome } from '../world/sky.js';
 import { createToonCharacter } from '../characters/toon-character.js';
-import { createArticulatedHand, HAND_POSES } from '../pov/pov-rig.js';
-import { getRibbedCuffTexture, getWatchDialTexture } from '../pov/pov-horror-kit.js';
+import { getAlexPovConfig } from '../characters/alex-profile.js';
+import { createArticulatedHand, createAlexWatch, HAND_POSES } from '../pov/pov-rig.js';
+import { getAlexSleeveTexture, getRibbedCuffTexture } from '../pov/pov-horror-kit.js';
 import { outlinedMesh, toonMat, makeCanvasTexture } from '../utils/toon-materials.js';
 import { TEX } from '../world/textures.js';
-import { speechMouth } from './universal-stage.js';
+import { speechMouth, speechViseme } from './universal-stage.js';
 
 /**
  * BESPOKE LIGNE CLAIRE + CONVEX FISHEYE POV STAGE:
@@ -61,33 +62,6 @@ function placeLimb(mesh, a, b, upHint) {
   mesh.scale.y = len;
 }
 
-function makeWatchMesh() {
-  const g = new THREE.Group();
-  const strap = outlinedMesh(
-    new THREE.CylinderGeometry(0.030, 0.031, 0.020, 20),
-    toonMat(0x232634, { steps: 2 }),
-    { outline: 0, inkGroup: 'alex_watch_strap' }
-  );
-  strap.scale.z = 0.80;
-  g.add(strap);
-  const bezel = outlinedMesh(
-    new THREE.CylinderGeometry(0.0185, 0.0185, 0.0085, 20),
-    toonMat(0x475066, { steps: 2 }),
-    { outline: 0, inkGroup: 'alex_watch_bezel' }
-  );
-  bezel.rotation.x = Math.PI / 2;
-  bezel.position.z = 0.025;
-  g.add(bezel);
-  const dial = new THREE.Mesh(
-    new THREE.CircleGeometry(0.0155, 20),
-    new THREE.MeshBasicMaterial({ map: getWatchDialTexture() })
-  );
-  dial.position.z = 0.0298;
-  dial.userData.inkGroup = 'alex_watch_dial';
-  g.add(dial);
-  return g;
-}
-
 export class SpeedingFailStage {
   constructor(scene, renderer, camera, episode = {}) {
     this.scene = scene;
@@ -98,6 +72,22 @@ export class SpeedingFailStage {
     this.fps = 24;
     this.beats = episode.beats || [];
     this.duration = Number(episode.duration || 62);
+    this.ev = {
+      clunkAt: 17.45,
+      tempWarnAt: 17.85,
+      brakeWarnAt: 25.35,
+      cascadeAt: 30.0,
+      brakeBumpAt: 36.70,
+      steerFailAt: 40.40,
+      driftStart: 40.45,
+      driftDur: 5.10,
+      truckStart: 45.2,
+      truckDur: 12.2,
+      emergencyAt: 50.0,
+      freezeAt: 57.60,
+      timeScale: 1.0,
+      ...(episode.events || {}),
+    };
     this.baseFov = episode.fov ?? 124;
     this.fisheye = episode.post?.fisheye ?? 1.46;
     this.ink = { width: 2.15, strength: 1, color: 0x16151d };
@@ -149,17 +139,20 @@ export class SpeedingFailStage {
     this.worldGroup = new THREE.Group();
     this.scene.add(this.worldGroup);
 
+    // Layered rolling horizon mountain ridges (keeps highway vanishing point clean & open!)
     const mtnMat = new THREE.MeshBasicMaterial({ color: 0x1a1736, fog: false });
+    const mtnFarMat = new THREE.MeshBasicMaterial({ color: 0x241d48, fog: false });
     const mtn = new THREE.Group();
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2;
-      const h = 14 + (i % 3) * 7;
-      const w = 18 + (i % 2) * 8;
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(w, h, 4), mtnMat);
-      cone.position.set(Math.sin(a) * 145, h * 0.42, Math.cos(a) * 145);
-      cone.rotation.y = a + 0.4;
-      cone.userData.inkGroup = 'far_mtn';
-      mtn.add(cone);
+    for (let i = 0; i < 18; i++) {
+      const a = ((i + 0.5) / 18) * Math.PI * 2;
+      const h = 11 + (i % 3) * 5.5;
+      const w = 26 + (i % 2) * 10;
+      const ridge = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), i % 2 ? mtnMat : mtnFarMat);
+      ridge.scale.set(w, h, w * 0.65);
+      ridge.position.set(Math.sin(a) * 148, -1.5, Math.cos(a) * 148);
+      ridge.rotation.y = a;
+      ridge.userData.inkGroup = 'far_mtn';
+      mtn.add(ridge);
     }
     this.worldGroup.add(mtn);
 
@@ -202,7 +195,7 @@ export class SpeedingFailStage {
         const d = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 3.2), dashMat);
         d.rotation.x = -Math.PI / 2;
         d.position.set(lx, 0.015, 0);
-        d.userData.inkGroup = `dash_${i}_${lx}`;
+        d.userData.noInk = true;
         g.add(d);
       }
       for (const sx of [-1, 1]) {
@@ -214,7 +207,7 @@ export class SpeedingFailStage {
 
         const ref = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.18, 0.22), refMat);
         ref.position.set(sx * 5.34, 0.68, 0);
-        ref.userData.inkGroup = `ref_${i}_${sx}`;
+        ref.userData.noInk = true;
         g.add(ref);
       }
       this.worldGroup.add(g);
@@ -552,9 +545,18 @@ export class SpeedingFailStage {
   }
 
   _buildAlexHands() {
-    const skinMat = toonMat(0xf5c394, { steps: 1 });
-    const sleeveMat = toonMat(0x2d3345, { steps: 2 });
-    const cuffMat = toonMat(0xffffff, { map: getRibbedCuffTexture(0x232838), steps: 2 });
+    const alexCfg = getAlexPovConfig(this.ep?.pov);
+    const skinMat = toonMat(alexCfg.skinColor, { steps: 1 });
+    const accentHex = alexCfg.signatureStripe ? alexCfg.accentColor : null;
+    const pipingHex = alexCfg.signatureStripe ? alexCfg.pipingColor : null;
+    const sleeveMat = toonMat(0xffffff, {
+      map: getAlexSleeveTexture(alexCfg.sleeveColor, accentHex, pipingHex),
+      steps: 2,
+    });
+    const cuffMat = toonMat(0xffffff, {
+      map: getRibbedCuffTexture(alexCfg.cuffColor ?? alexCfg.sleeveColor, accentHex, pipingHex),
+      steps: 2,
+    });
 
     const makeArm = (side, id, hasWatch) => {
       const grp = new THREE.Group();
@@ -562,13 +564,13 @@ export class SpeedingFailStage {
       const hand = createArticulatedHand(skinMat, side, id);
       grp.add(hand.root);
       const cyl = (rt, rb, mat, ink, open = false) =>
-        outlinedMesh(new THREE.CylinderGeometry(rt, rb, 1, 18, 1, open), mat, { outline: 0, inkGroup: ink });
+        outlinedMesh(new THREE.CylinderGeometry(rt, rb, 1, 22, 1, open), mat, { outline: 0, inkGroup: ink });
       const forearm = cyl(0.025, 0.029, skinMat, hand.skinInkId, true);
       forearm.scale.z = 0.75;
       const cuff = cyl(0.040, 0.044, cuffMat, `${id}_cuff`);
       const sleeve = cyl(0.047, 0.066, sleeveMat, `${id}_sleeve`);
       grp.add(forearm, cuff, sleeve);
-      const watch = hasWatch ? makeWatchMesh() : null;
+      const watch = hasWatch && alexCfg.watch ? createAlexWatch(alexCfg.watchStyle, `${id}_watch`) : null;
       if (watch) grp.add(watch);
       return { grp, hand, forearm, cuff, sleeve, watch };
     };
@@ -607,10 +609,11 @@ export class SpeedingFailStage {
   }
 
   _drawCluster(t, mph, glitchTick) {
-    const warnTemp = t >= 17.85;
-    const warnBrake = t >= 25.35;
-    const warnCascade = t >= 30.00;
-    const warnSteer = t >= 40.40;
+    const ev = this.ev;
+    const warnTemp = t >= ev.tempWarnAt;
+    const warnBrake = t >= ev.brakeWarnAt;
+    const warnCascade = t >= ev.cascadeAt;
+    const warnSteer = t >= ev.steerFailAt;
     const blinkOn = Math.floor(t * 5.2) % 2 === 0;
 
     const key = `${Math.round(mph)}|${warnTemp}|${warnBrake}|${warnCascade}|${warnSteer}|${blinkOn}|${warnCascade ? glitchTick : 0}`;
@@ -698,12 +701,13 @@ export class SpeedingFailStage {
   }
 
   _drawScreen(t, mph, glitchTick) {
+    const ev = this.ev;
     let stageMode = 'gps';
-    if (t >= 50.0) stageMode = 'emergency';
-    else if (t >= 40.4) stageMode = 'steer_fail';
-    else if (t >= 30.0) stageMode = 'glitch';
-    else if (t >= 25.35) stageMode = 'brake_warn';
-    else if (t >= 17.85) stageMode = 'temp_warn';
+    if (t >= ev.emergencyAt) stageMode = 'emergency';
+    else if (t >= ev.steerFailAt) stageMode = 'steer_fail';
+    else if (t >= ev.cascadeAt) stageMode = 'glitch';
+    else if (t >= ev.brakeWarnAt) stageMode = 'brake_warn';
+    else if (t >= ev.tempWarnAt) stageMode = 'temp_warn';
 
     const blink = Math.floor(t * 4.5) % 2 === 0;
     const key = `${stageMode}|${blink}|${stageMode === 'glitch' || stageMode === 'steer_fail' ? glitchTick : 0}|${stageMode === 'gps' ? Math.round(mph / 5) : 0}`;
@@ -833,11 +837,13 @@ export class SpeedingFailStage {
   }
 
   evaluateBeat(beat, localTime, globalTime, frameIndex) {
+    const ev = this.ev;
     const t = globalTime;
     const dur = Math.max(0.05, (beat.end ?? this.duration) - (beat.start ?? 0));
     const u = clamp01(localTime / dur);
-    const mph = mphAt(t);
-    const dist = distAt(t);
+    const ts = Math.min(t, ev.freezeAt) * ev.timeScale;
+    const mph = mphAt(ts);
+    const dist = distAt(ts) / ev.timeScale;
 
     for (const row of this.dashRows) row.g.position.z = ((row.baseZ + dist) % 144) - 134;
     for (const row of this.lampRows) row.g.position.z = ((row.baseZ + dist) % 144) - 134;
@@ -847,16 +853,16 @@ export class SpeedingFailStage {
     let carRoll = 0.0;
     let carPitch = 0.0;
 
-    if (t >= 17.45 && t < 18.2) {
-      const sU = clamp01((t - 17.45) / 0.55);
+    if (t >= ev.clunkAt && t < ev.clunkAt + 0.75) {
+      const sU = clamp01((t - ev.clunkAt) / 0.55);
       carPitch += Math.sin(sU * Math.PI * 5) * (1 - sU) * 0.024;
     }
-    if (t >= 36.70 && t < 37.60) {
-      const bU = clamp01((t - 36.70) / 0.70);
+    if (t >= ev.brakeBumpAt && t < ev.brakeBumpAt + 0.90) {
+      const bU = clamp01((t - ev.brakeBumpAt) / 0.70);
       carPitch += Math.sin(bU * Math.PI) * 0.018;
     }
-    if (t >= 40.45 && t < 45.55) {
-      const dU = clamp01((t - 40.45) / 5.10);
+    if (t >= ev.driftStart && t < ev.driftStart + ev.driftDur) {
+      const dU = clamp01((t - ev.driftStart) / Math.max(0.1, ev.driftDur));
       if (dU < 0.62) {
         const k = smooth(dU / 0.62);
         carX = lerp(0, -3.55, k);
@@ -870,8 +876,8 @@ export class SpeedingFailStage {
       }
     }
 
-    const frozen = t >= 57.60;
-    const vibAmp = frozen ? 0.0 : (0.002 + clamp01((mph - 140) / 70) * 0.005 + (t >= 30.0 ? 0.004 : 0));
+    const frozen = t >= ev.freezeAt;
+    const vibAmp = frozen ? 0.0 : (0.002 + clamp01((mph - 140) / 70) * 0.005 + (t >= ev.cascadeAt ? 0.004 : 0));
     const vibX = Math.sin(t * 47.0) * vibAmp;
     const vibY = Math.cos(t * 61.0) * vibAmp;
 
@@ -879,9 +885,9 @@ export class SpeedingFailStage {
     this.carGroup.rotation.set(carPitch, 0, carRoll);
     this.wheelMeshGrp.rotation.z = steerAngle;
 
-    if (t >= 45.2 && !frozen) {
+    if (t >= ev.truckStart && !frozen) {
       this.truck.visible = true;
-      const tu = clamp01((t - 45.4) / 12.2);
+      const tu = clamp01((t - (ev.truckStart + 0.2)) / Math.max(0.1, ev.truckDur));
       const tz = lerp(-38.0, -6.2, Math.pow(tu, 0.85));
       this.truck.position.set(-0.10, 0, tz);
       this.truck.scale.set(1.18, 1.18, 1.15);
@@ -893,13 +899,13 @@ export class SpeedingFailStage {
       this.truck.visible = false;
     }
 
-    if (t < 17.85) {
+    if (t < ev.tempWarnAt) {
       this.cabinGlow.color.setHex(0x38bdf8);
       this.cabinGlow.intensity = 0.75;
     } else {
-      const pulse = 0.55 + 0.45 * Math.sin(t * (t >= 30.0 ? 15.0 : 9.0));
+      const pulse = 0.55 + 0.45 * Math.sin(t * (t >= ev.cascadeAt ? 15.0 : 9.0));
       this.cabinGlow.color.setHex(0xff2424);
-      this.cabinGlow.intensity = (t >= 30.0 ? 2.6 : 1.7) * pulse;
+      this.cabinGlow.intensity = (t >= ev.cascadeAt ? 2.6 : 1.7) * pulse;
     }
 
     const glitchTick = Math.floor(t * 14);
@@ -985,36 +991,49 @@ export class SpeedingFailStage {
       this._placeAlexArm(this.alexR, rGripPos, rWheelFing, rWheelBack, V(-0.18, 0.62, 0.12), HAND_POSES.grip_torch);
     }
 
+    const beatIdx = Math.max(0, this.beats.indexOf(beat));
+    const prevMCfg = beatIdx > 0 ? (this.beats[beatIdx - 1]?.maya || {}) : (beat.maya || {});
     const mCfg = beat.maya || {};
+    const mBlend = beatIdx > 0 ? smooth(clamp01(localTime / 0.42)) : 1;
+
     const lip = this.ep.lipsync?.maya;
     let mouthLv = 0;
+    let viseme = 'ah';
+    const mayaCue = Array.isArray(beat.captions)
+      ? beat.captions.find((c) => c.who === 'maya' && localTime >= (c.start ?? 0) && localTime < (c.end ?? dur))
+      : null;
+    if (mayaCue) {
+      const cueLt = localTime - (mayaCue.start ?? 0);
+      const cueDur = Math.max(0.05, (mayaCue.end ?? dur) - (mayaCue.start ?? 0));
+      viseme = speechViseme(mayaCue.text || '', cueLt, cueDur, 7);
+    }
     if (Array.isArray(lip)) {
       const lipIdx = Math.round(t * (this.ep.lipsync?.fps || 24));
       const v = lip[clamp(lipIdx, 0, lip.length - 1)] || 0;
       mouthLv = v > 0.62 ? 3 : v > 0.34 ? 2 : v > 0.07 ? 1 : 0;
-    } else if (Array.isArray(beat.captions)) {
-      const cue = beat.captions.find((c) => c.who === 'maya' && localTime >= (c.start ?? 0) && localTime < (c.end ?? dur));
-      if (cue) mouthLv = speechMouth(cue.text || '', localTime - (cue.start ?? 0), (cue.end ?? dur) - (cue.start ?? 0), 7);
+    } else if (mayaCue) {
+      mouthLv = speechMouth(mayaCue.text || '', localTime - (mayaCue.start ?? 0), (mayaCue.end ?? dur) - (mayaCue.start ?? 0), 7);
     }
 
     const blink = (frameIndex % 95) < 3 ? 1 : 0;
     this.maya.apply({
-      t: frozen ? 57.6 : t,
+      t: frozen ? ev.freezeAt : t,
       pose: 'sit',
       gesture: mCfg.gesture || 'talk',
-      gesturePrev: mCfg.gesture || 'talk',
-      gestureBlend: 1,
+      gesturePrev: prevMCfg.gesture || mCfg.gesture || 'talk',
+      gestureBlend: mBlend,
       emotion: mCfg.emotion || 'worried',
       mouth: frozen ? 0 : mouthLv,
+      viseme,
       blink,
-      headYaw: mCfg.headYaw ?? 0.35,
-      headPitch: mCfg.headPitch ?? 0.02,
-      lookX: mCfg.lookX ?? 0.35,
-      lookY: mCfg.lookY ?? 0.0,
-      lean: mCfg.lean ?? 0.0,
+      headYaw: lerp(prevMCfg.headYaw ?? 0.35, mCfg.headYaw ?? 0.35, mBlend),
+      headPitch: lerp(prevMCfg.headPitch ?? 0.02, mCfg.headPitch ?? 0.02, mBlend),
+      lookX: lerp(prevMCfg.lookX ?? 0.35, mCfg.lookX ?? 0.35, clamp01(mBlend * 1.6)),
+      lookY: lerp(prevMCfg.lookY ?? 0.0, mCfg.lookY ?? 0.0, clamp01(mBlend * 1.6)),
+      lean: lerp(prevMCfg.lean ?? 0.0, mCfg.lean ?? 0.0, mBlend),
     });
 
-    const panicGrade = t >= 30.0
+    const panicGrade = t >= ev.cascadeAt
       ? {
           bloom: 0.0, exposure: 1.04, contrast: 1.12, saturation: 1.18,
           temperature: 0.08, tint: 0.06, lift: [0.02, -0.01, 0.0], gain: [1.06, 0.96, 0.96],

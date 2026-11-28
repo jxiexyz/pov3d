@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createContactShadow, outlinedMesh, toonMat } from '../utils/toon-materials.js';
 import { createCleanMittenHand, createSculptedHand3D } from '../pov/pov-horror-kit.js';
-import { clamp01, lerp } from '../utils/math.js';
+import { clamp01, easeOutBack, lerp } from '../utils/math.js';
 import { fbm1, hash11, seedFromString } from '../core/noise.js';
 
 /**
@@ -29,68 +29,79 @@ const BODY = {
 const EMOTIONS = ['neutral', 'happy', 'laugh', 'sad', 'cry', 'angry', 'scared', 'surprised', 'smirk', 'love', 'sleepy', 'worried', 'determined', 'disgusted', 'creepy', 'blank', 'possessed'];
 export const EMOTION_NAMES = EMOTIONS;
 
-/* ─────────────────── LIGNE CLAIRE FACE ILLUSTRATION ─────────────────── */
+/* ─────────────────── LIGNE CLAIRE STUDIO FACE ILLUSTRATION ─────────────────── */
 
 function drawFace(ctx, W, H, look, st) {
-  const { emotion, mouth, eyesClosed, lookX, lookY } = st;
+  const { emotion, mouth, viseme = 'ah', eyesClosed, lookX, lookY } = st;
   ctx.clearRect(0, 0, W, H);
   const ink = '#16151d';
-  const ex = W * 0.125;
-  const ey = H * 0.465;
+  // Balanced comic eye spacing (prevents close-set look in close-ups)
+  const ex = W * 0.145;
+  const ey = H * 0.468;
   const cx = W * 0.5;
   const lx = cx - ex;
   const rx = cx + ex;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  // Warm comic cheek blush
-  const blush = emotion === 'love' || emotion === 'happy' || emotion === 'laugh' || look.blush;
+  // Warm comic cheek blush (subtle rosy ovals)
+  const blush = emotion === 'love' || emotion === 'happy' || emotion === 'laugh' || emotion === 'scared' || look.blush;
   if (blush) {
-    ctx.fillStyle = emotion === 'love' ? 'rgba(244,114,182,0.48)' : 'rgba(242,138,122,0.34)';
-    for (const x of [lx - 14, rx + 14]) {
+    ctx.fillStyle = emotion === 'love'
+      ? 'rgba(244,114,182,0.46)'
+      : emotion === 'scared'
+        ? 'rgba(248,113,113,0.22)'
+        : 'rgba(242,138,122,0.30)';
+    for (const x of [lx - 13, rx + 13]) {
       ctx.beginPath();
-      ctx.ellipse(x, H * 0.565, 14, 7.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, H * 0.568, 13.5, 7.0, 0, 0, Math.PI * 2);
       ctx.fill();
     }
   }
+
+  // Crisp comic sweat droplet on temple for scared / worried
   if (emotion === 'scared' || emotion === 'worried') {
-    // Crisp Ligne Claire comic sweat droplet on temple
     const sx = rx + 26;
-    const sy = H * 0.36;
+    const sy = H * 0.355;
     ctx.fillStyle = '#bae6fd';
     ctx.strokeStyle = ink;
-    ctx.lineWidth = 3.5;
+    ctx.lineWidth = 3.4;
     ctx.beginPath();
     ctx.moveTo(sx, sy - 10);
     ctx.quadraticCurveTo(sx + 9, sy + 4, sx, sy + 11);
     ctx.quadraticCurveTo(sx - 9, sy + 4, sx, sy - 10);
     ctx.fill();
     ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(sx - 2, sy + 2, 2.2, 0, Math.PI * 2);
+    ctx.fill();
   }
 
-  // Expressive curved Ligne Claire eyebrows
-  const drawBrow = (x, side, tilt, yOff = 0, arch = 5, len = 24) => {
+  // Expressive curved Ligne Claire eyebrows (with subtle speech-synced lift!)
+  const speechLift = mouth > 0 ? -mouth * 1.45 : 0;
+  const drawBrow = (x, side, tilt, yOff = 0, arch = 5, len = 26) => {
     ctx.strokeStyle = ink;
-    ctx.lineWidth = 5.2;
-    const y = H * 0.345 + yOff;
+    ctx.lineWidth = 5.6;
+    const y = H * 0.342 + yOff + speechLift;
     ctx.beginPath();
-    ctx.moveTo(x - len * 0.5, y - tilt * side * 6);
-    ctx.quadraticCurveTo(x, y - arch, x + len * 0.5, y + tilt * side * 6);
+    ctx.moveTo(x - len * 0.5, y - tilt * side * 6.5);
+    ctx.quadraticCurveTo(x, y - arch, x + len * 0.5, y + tilt * side * 6.5);
     ctx.stroke();
   };
   const browSpec = {
     neutral: [0.0, 0, 5],
-    happy: [-0.2, -5, 7],
-    laugh: [-0.25, -7, 8],
+    happy: [-0.22, -5, 7.5],
+    laugh: [-0.28, -7, 8.5],
     sad: [-0.95, 1, 2],
-    cry: [-1.05, 1, 2],
-    angry: [1.15, 6, 1],
-    scared: [-1.1, -8, 3],
-    surprised: [-0.15, -12, 9],
+    cry: [-1.10, -2, 2],
+    angry: [1.18, 6, 1],
+    scared: [-1.15, -9, 3.5],
+    surprised: [-0.15, -13, 9.5],
     smirk: [0.35, -1, 5],
     love: [-0.3, -5, 7],
     sleepy: [-0.1, 4, 3],
-    worried: [-0.9, -2, 3],
+    worried: [-0.95, -3, 3.5],
     determined: [0.95, 4, 2],
     disgusted: [0.85, 3, 2],
     creepy: [0.5, -2, 4],
@@ -102,19 +113,19 @@ function drawFace(ctx, W, H, look, st) {
     drawBrow(rx, -1, browSpec[0], browSpec[1], browSpec[2]);
   }
 
-  // Ligne Claire Eyes (clean vertical ink ovals — Hergé / Hilda / modern comic style)
+  // Ligne Claire Studio Eyes (clean, expressive, readable from far & close)
   const closedArc = (x, happyArc) => {
     ctx.strokeStyle = ink;
-    ctx.lineWidth = 5.5;
+    ctx.lineWidth = 5.8;
     ctx.beginPath();
-    if (happyArc) ctx.arc(x, ey + 5, 11, Math.PI * 1.12, Math.PI * 1.88);
-    else ctx.arc(x, ey - 3, 11, Math.PI * 0.15, Math.PI * 0.85);
+    if (happyArc) ctx.arc(x, ey + 5, 12, Math.PI * 1.12, Math.PI * 1.88);
+    else ctx.arc(x, ey - 2, 12, Math.PI * 0.14, Math.PI * 0.86);
     ctx.stroke();
   };
 
   const drawEye = (x, side) => {
-    const ox = lookX * 5.5;
-    const oy = lookY * 3.8;
+    const ox = lookX * 5.8;
+    const oy = lookY * 4.0;
     if (emotion === 'blank') {
       ctx.fillStyle = ink;
       ctx.beginPath(); ctx.ellipse(x, ey, 13, 18, 0, 0, Math.PI * 2); ctx.fill();
@@ -130,7 +141,7 @@ function drawFace(ctx, W, H, look, st) {
     if (emotion === 'possessed') {
       ctx.fillStyle = '#f8fafc';
       ctx.strokeStyle = ink;
-      ctx.lineWidth = 4.5;
+      ctx.lineWidth = 4.6;
       ctx.beginPath(); ctx.ellipse(x, ey, 13, 16, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       return;
     }
@@ -141,9 +152,9 @@ function drawFace(ctx, W, H, look, st) {
     if (emotion === 'love') {
       ctx.fillStyle = '#e11d48';
       ctx.strokeStyle = ink;
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 3.2;
       ctx.beginPath();
-      const s = 0.95;
+      const s = 0.98;
       ctx.moveTo(x, ey + 11 * s);
       ctx.bezierCurveTo(x - 18 * s, ey - 2 * s, x - 9 * s, ey - 14 * s, x, ey - 5 * s);
       ctx.bezierCurveTo(x + 9 * s, ey - 14 * s, x + 18 * s, ey - 2 * s, x, ey + 11 * s);
@@ -152,107 +163,167 @@ function drawFace(ctx, W, H, look, st) {
       return;
     }
 
-    if (emotion === 'surprised' || emotion === 'scared') {
-      // Comic wide-eyed white oval + crisp ink rim + floating dot pupil
+    if (emotion === 'surprised' || emotion === 'scared' || emotion === 'cry') {
+      // Crisp expressive comic wide-eyed white sclera + ink rim + focused pupil + live glint
+      const rw = emotion === 'cry' ? 12.0 : 13.0;
+      const rh = emotion === 'cry' ? 14.5 : 16.0;
       ctx.fillStyle = '#ffffff';
       ctx.strokeStyle = ink;
-      ctx.lineWidth = 4.5;
+      ctx.lineWidth = 4.6;
       ctx.beginPath();
-      ctx.ellipse(x, ey, 11.5, 14.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, ey, rw, rh, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+
+      // Subtle glistening tear well at bottom rim for crying
+      if (emotion === 'cry') {
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(x, ey, rw - 2, rh - 2, 0, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.fillStyle = '#bae6fd';
+        ctx.beginPath();
+        ctx.ellipse(x, ey + rh * 0.72, rw * 1.1, rh * 0.45, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      const px = x + ox * 0.72;
+      const py = ey + oy * 0.72;
       ctx.fillStyle = ink;
       ctx.beginPath();
-      ctx.ellipse(x + ox * 0.7, ey + oy * 0.7, 4.5, 5.8, 0, 0, Math.PI * 2);
+      ctx.ellipse(px, py, 5.2, 6.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(px - 1.8, py - 2.4, 2.0, 0, Math.PI * 2);
       ctx.fill();
       return;
     }
 
-    // Signature Ligne Claire solid vertical oval ink eye
-    const hScale = emotion === 'sleepy' ? 0.55 : emotion === 'happy' ? 1.06 : 1.0;
+    // Signature Studio Ligne Claire solid vertical oval ink eye + crisp upper glint
+    const hScale = emotion === 'sleepy' ? 0.56 : emotion === 'happy' ? 1.08 : 1.0;
+    const exPos = x + ox;
+    const eyPos = ey + oy;
     ctx.fillStyle = ink;
     ctx.beginPath();
-    ctx.ellipse(x + ox, ey + oy, 6.8, 10.2 * hScale, 0, 0, Math.PI * 2);
+    ctx.ellipse(exPos, eyPos, 7.6, 11.4 * hScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Subtle upper lid slash for sleepy / angry / smirk
-    if (emotion === 'sleepy' || emotion === 'smirk') {
+    // Crisp single studio catchlight dot so eyes read alive in both close-up & mid shots
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(exPos - 2.3, eyPos - 3.6 * hScale, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Expressive upper lid slash for sleepy / angry / smirk / determined
+    if (emotion === 'sleepy' || emotion === 'smirk' || emotion === 'angry' || emotion === 'determined') {
       ctx.strokeStyle = ink;
-      ctx.lineWidth = 4.5;
+      ctx.lineWidth = 4.6;
+      const tilt = emotion === 'angry' || emotion === 'determined' ? side * 3.5 : emotion === 'smirk' ? side * 2 : 0;
       ctx.beginPath();
-      ctx.moveTo(x + ox - 10, ey - 8);
-      ctx.lineTo(x + ox + 10, ey - 8 + (emotion === 'smirk' ? side * 2 : 0));
+      ctx.moveTo(exPos - 11, eyPos - 9 - tilt * 0.5);
+      ctx.lineTo(exPos + 11, eyPos - 9 + tilt * 0.5);
       ctx.stroke();
     }
   };
   drawEye(lx, 1);
   drawEye(rx, -1);
 
-  // Comic tears
+  // Clean curved Ligne Claire comic tear droplets (replaces blocky rectangles!)
   if (emotion === 'cry') {
-    ctx.fillStyle = '#7dd3fc';
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 3;
-    for (const x of [lx, rx]) {
+    const drawDrop = (tx, ty, r) => {
+      ctx.fillStyle = '#7dd3fc';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 3.0;
       ctx.beginPath();
-      ctx.roundRect(x - 4.5, ey + 12, 9, 26, 4.5);
+      ctx.moveTo(tx, ty - r * 1.4);
+      ctx.quadraticCurveTo(tx + r * 1.15, ty + r * 0.4, tx, ty + r * 1.1);
+      ctx.quadraticCurveTo(tx - r * 1.15, ty + r * 0.4, tx, ty - r * 1.4);
       ctx.fill();
       ctx.stroke();
-    }
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(tx - r * 0.25, ty + r * 0.15, r * 0.26, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    drawDrop(lx - 9, ey + 21, 5.2);
+    drawDrop(rx + 9, ey + 24, 5.2);
+    drawDrop(lx - 13, ey + 36, 3.6);
   }
 
-  // Signature Ligne Claire minimalist curved comic nose (skip only for ghostly blank/creepy)
+  // Signature Ligne Claire curved comic nose + subtle soft shade tick
   if (emotion !== 'blank' && emotion !== 'creepy') {
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 4.4;
+    const nx = cx - 2 + lookX * 3.2;
+    ctx.strokeStyle = 'rgba(148, 86, 62, 0.28)';
+    ctx.lineWidth = 5.5;
     ctx.beginPath();
-    ctx.moveTo(cx - 2 + lookX * 3, H * 0.51);
-    ctx.quadraticCurveTo(cx + 6 + lookX * 4, H * 0.555, cx - 2 + lookX * 3, H * 0.575);
+    ctx.moveTo(nx - 1, H * 0.578);
+    ctx.lineTo(nx + 5, H * 0.578);
+    ctx.stroke();
+
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 4.6;
+    ctx.beginPath();
+    ctx.moveTo(nx, H * 0.506);
+    ctx.quadraticCurveTo(nx + 8.5, H * 0.552, nx - 1, H * 0.576);
     ctx.stroke();
   }
 
-  // Clean Ligne Claire Mouth & Lip-sync (levels 0..3)
-  const my = H * 0.675;
+  // Clean Studio Ligne Claire Mouth & Multi-Viseme Lip-Sync
+  const my = H * 0.678;
   const lv = mouth;
   ctx.strokeStyle = ink;
-  ctx.lineWidth = 5.0;
+  ctx.lineWidth = 5.2;
   const mouthFill = '#7f1d1d';
   const tongue = '#f87171';
 
-  const openComicMouth = (w, h, smile = false) => {
+  const openComicMouth = (w, h, { smile = false, shape = 'ah' } = {}) => {
+    let rw = w;
+    let rh = h;
+    if (shape === 'oo') { rw = Math.max(7.5, w * 0.66); rh = h * 1.12; }
+    else if (shape === 'ee') { rw = w * 1.24; rh = Math.max(5.5, h * 0.72); }
+    else if (shape === 'fv') { rw = w * 1.06; rh = Math.max(5.0, h * 0.58); }
+
     ctx.save();
     ctx.beginPath();
     if (smile) {
-      ctx.moveTo(cx - w, my - h * 0.35);
-      ctx.quadraticCurveTo(cx, my - h * 0.2, cx + w, my - h * 0.35);
-      ctx.quadraticCurveTo(cx, my + h * 1.45, cx - w, my - h * 0.35);
+      ctx.moveTo(cx - rw, my - rh * 0.35);
+      ctx.quadraticCurveTo(cx, my - rh * 0.18, cx + rw, my - rh * 0.35);
+      ctx.quadraticCurveTo(cx, my + rh * 1.48, cx - rw, my - rh * 0.35);
+    } else if (shape === 'ee' || shape === 'fv') {
+      ctx.roundRect(cx - rw, my - rh * 0.75, rw * 2, rh * 1.6, Math.min(rw, rh));
     } else {
-      ctx.ellipse(cx, my + 2, w, h, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, my + 2, rw, rh, 0, 0, Math.PI * 2);
     }
     ctx.closePath();
     ctx.fillStyle = mouthFill;
     ctx.fill();
     ctx.clip();
-    if (h > 7) {
+    if (rh > 5.5) {
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(cx - w, my - h - 2, w * 2, Math.min(7, h * 0.45));
-      ctx.fillStyle = tongue;
-      ctx.beginPath();
-      ctx.ellipse(cx, my + h * 0.72, w * 0.65, h * 0.48, 0, 0, Math.PI * 2);
-      ctx.fill();
+      const teethH = shape === 'fv' ? Math.min(9, rh * 0.85) : Math.min(7.5, rh * 0.44);
+      ctx.fillRect(cx - rw, my - rh - 1, rw * 2, teethH + 1);
+      if (shape !== 'fv') {
+        ctx.fillStyle = tongue;
+        ctx.beginPath();
+        ctx.ellipse(cx, my + rh * 0.74, rw * 0.68, rh * 0.48, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.restore();
-    // Re-stroke crisp ink outline over clipped interior
     ctx.strokeStyle = ink;
-    ctx.lineWidth = 4.8;
+    ctx.lineWidth = 4.9;
     ctx.beginPath();
     if (smile) {
-      ctx.moveTo(cx - w, my - h * 0.35);
-      ctx.quadraticCurveTo(cx, my - h * 0.2, cx + w, my - h * 0.35);
-      ctx.quadraticCurveTo(cx, my + h * 1.45, cx - w, my - h * 0.35);
+      ctx.moveTo(cx - rw, my - rh * 0.35);
+      ctx.quadraticCurveTo(cx, my - rh * 0.18, cx + rw, my - rh * 0.35);
+      ctx.quadraticCurveTo(cx, my + rh * 1.48, cx - rw, my - rh * 0.35);
       ctx.closePath();
+    } else if (shape === 'ee' || shape === 'fv') {
+      ctx.roundRect(cx - rw, my - rh * 0.75, rw * 2, rh * 1.6, Math.min(rw, rh));
     } else {
-      ctx.ellipse(cx, my + 2, w, h, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, my + 2, rw, rh, 0, 0, Math.PI * 2);
     }
     ctx.stroke();
   };
@@ -273,43 +344,43 @@ function drawFace(ctx, W, H, look, st) {
     case 'love':
       if (lv === 0 && emotion !== 'laugh') {
         ctx.beginPath();
-        ctx.moveTo(cx - 15, my - 2);
-        ctx.quadraticCurveTo(cx, my + 9, cx + 15, my - 3);
+        ctx.moveTo(cx - 16, my - 2);
+        ctx.quadraticCurveTo(cx, my + 10, cx + 16, my - 3);
         ctx.stroke();
       } else {
-        openComicMouth(16 + lv * 2.5, 7 + Math.max(lv, emotion === 'laugh' ? 2 : 1) * 3.8, true);
+        openComicMouth(16 + lv * 2.5, 7 + Math.max(lv, emotion === 'laugh' ? 2 : 1) * 3.8, { smile: true, shape: viseme });
       }
       break;
     case 'smirk':
       if (lv === 0) {
         ctx.beginPath();
         ctx.moveTo(cx - 13, my + 2);
-        ctx.quadraticCurveTo(cx + 4, my + 5, cx + 16, my - 6);
+        ctx.quadraticCurveTo(cx + 4, my + 5, cx + 17, my - 6);
         ctx.stroke();
-      } else openComicMouth(11 + lv * 2.5, 5 + lv * 4, true);
+      } else openComicMouth(11 + lv * 2.5, 5 + lv * 4, { smile: true, shape: viseme });
       break;
     case 'sad':
     case 'cry':
     case 'worried':
       if (lv === 0) {
         ctx.beginPath();
-        ctx.moveTo(cx - 13, my + 5);
-        ctx.quadraticCurveTo(cx, my - 4, cx + 13, my + 5);
+        ctx.moveTo(cx - 14, my + 6);
+        ctx.quadraticCurveTo(cx, my - 5, cx + 14, my + 6);
         ctx.stroke();
-      } else openComicMouth(11 + lv * 2.5, 5 + lv * 4.5);
+      } else openComicMouth(11.5 + lv * 2.5, 5.5 + lv * 4.4, { shape: viseme });
       break;
     case 'angry':
     case 'determined':
       if (lv === 0) {
         ctx.beginPath();
-        ctx.moveTo(cx - 14, my + 2);
-        ctx.quadraticCurveTo(cx, my - 2, cx + 14, my + 3);
+        ctx.moveTo(cx - 15, my + 2);
+        ctx.quadraticCurveTo(cx, my - 2.5, cx + 15, my + 3);
         ctx.stroke();
-      } else openComicMouth(14 + lv * 2.5, 6 + lv * 4);
+      } else openComicMouth(14 + lv * 2.5, 6 + lv * 4.0, { shape: viseme === 'oo' ? 'oo' : 'ee' });
       break;
     case 'scared':
     case 'surprised':
-      openComicMouth(9 + lv * 2.2, 9 + lv * 3.8);
+      openComicMouth(9.5 + lv * 2.4, 9.5 + lv * 3.8, { shape: lv === 0 ? 'oo' : viseme });
       break;
     case 'disgusted':
       if (lv === 0) {
@@ -318,17 +389,16 @@ function drawFace(ctx, W, H, look, st) {
         ctx.quadraticCurveTo(cx - 4, my - 5, cx + 4, my + 2);
         ctx.quadraticCurveTo(cx + 10, my + 6, cx + 15, my - 1);
         ctx.stroke();
-      } else openComicMouth(12 + lv * 2, 5 + lv * 3.8);
+      } else openComicMouth(12 + lv * 2, 5 + lv * 3.8, { shape: viseme });
       break;
     default:
       if (lv === 0) {
-        // Gentle friendly Ligne Claire smile line
         ctx.beginPath();
-        ctx.moveTo(cx - 12, my - 1);
-        ctx.quadraticCurveTo(cx, my + 5.5, cx + 12, my - 2);
+        ctx.moveTo(cx - 13, my - 1);
+        ctx.quadraticCurveTo(cx, my + 6, cx + 13, my - 2);
         ctx.stroke();
       } else {
-        openComicMouth(10 + lv * 2.6, 5 + lv * 4.4);
+        openComicMouth(10.5 + lv * 2.6, 5.2 + lv * 4.3, { shape: viseme });
       }
   }
 }
@@ -443,23 +513,59 @@ export function createToonCharacter(def = {}) {
 
   // Outfit details (each distinct graphic feature has its own `inkGroup` for crisp Ligne Claire lines!)
   if (topStyle === 'hoodie') {
-    const hood = O(new THREE.TorusGeometry(0.125, 0.056, 10, 20), topShadeMat, `${id}_hood`, 0.012);
-    hood.position.set(0, 0.455, -0.03);
-    hood.rotation.x = Math.PI / 2 + 0.26;
+    const hood = O(new THREE.TorusGeometry(0.122, 0.052, 12, 22), topShadeMat, `${id}_hood`, 0.012);
+    hood.position.set(0, 0.452, -0.025);
+    hood.rotation.x = Math.PI / 2 + 0.24;
     chest.add(hood);
+
+    // Clean comic hoodie drawstring cords + aglets
+    const cordMat = toonMat(look.accent ?? 0xf8fafc, { steps: 1 });
+    for (const sx of [-1, 1]) {
+      const cord = O(new THREE.CapsuleGeometry(0.0055, 0.095, 4, 8), cordMat, `${id}_cord_${sx}`, 0.003);
+      cord.position.set(sx * 0.042, 0.355, 0.132 * W);
+      cord.rotation.z = sx * 0.05;
+      chest.add(cord);
+    }
 
     const pocketGeo = makeKangarooPocketGeometry(0.19 * W, 0.095, 0.018);
     const pocket = O(pocketGeo, topShadeMat, `${id}_pocket`, 0.006);
     pocket.position.set(0, 0.135, 0.124 * W);
     chest.add(pocket);
   } else if (topStyle === 'suit' || topStyle === 'uniform') {
-    const shirt = O(new THREE.BoxGeometry(0.10, 0.20, 0.02), accentMat, `${id}_shirt`, 0.005);
-    shirt.position.set(0, 0.37, 0.126 * W); shirt.rotation.x = -0.12; chest.add(shirt);
-    const tie = O(new THREE.BoxGeometry(0.035, 0.18, 0.02), toonMat(look.tie ?? 0xb91c1c, { steps: 2 }), `${id}_tie`, 0.004);
-    tie.position.set(0, 0.33, 0.136 * W); tie.rotation.x = -0.1; chest.add(tie);
+    const collar = O(new THREE.TorusGeometry(0.078, 0.018, 10, 18), accentMat, `${id}_collar`, 0.005);
+    collar.position.set(0, 0.468, 0.005);
+    collar.rotation.x = Math.PI / 2 + 0.15;
+    chest.add(collar);
+    const shirt = O(new THREE.BoxGeometry(0.10, 0.20, 0.016), accentMat, `${id}_shirt`, 0.005);
+    shirt.position.set(0, 0.37, 0.124 * W); shirt.rotation.x = -0.12; chest.add(shirt);
+    const tie = O(new THREE.BoxGeometry(0.034, 0.18, 0.018), toonMat(look.tie ?? 0xb91c1c, { steps: 2 }), `${id}_tie`, 0.004);
+    tie.position.set(0, 0.33, 0.134 * W); tie.rotation.x = -0.1; chest.add(tie);
   } else if (topStyle === 'jacket' || topStyle === 'labcoat') {
-    const inner = O(new THREE.BoxGeometry(0.115, 0.35, 0.02), toonMat(look.inner ?? 0xf8fafc, { steps: 2 }), `${id}_inner`, 0.005);
-    inner.position.set(0, 0.25, 0.128 * W); chest.add(inner);
+    // Tailored jacket collar + flush curved inner shirt panel (replaces blocky protruding rectangle!)
+    const collar = O(new THREE.TorusGeometry(0.098, 0.028, 10, 20), topShadeMat, `${id}_jcollar`, 0.008);
+    collar.position.set(0, 0.458, -0.012);
+    collar.rotation.x = Math.PI / 2 + 0.18;
+    chest.add(collar);
+
+    const innerMat = toonMat(look.inner ?? 0xf8fafc, { steps: 2 });
+    const innerGeo = new THREE.CylinderGeometry(0.171 * W, 0.171 * W, 0.36, 18, 1, true, -0.34, 0.68);
+    const inner = O(innerGeo, innerMat, `${id}_inner`, 0.005);
+    inner.scale.set(1.08, 1, 0.77);
+    inner.position.set(0, 0.245, 0.004);
+    chest.add(inner);
+
+    // Sleek left/right tailored jacket lapels flanking the inner shirt
+    for (const sx of [-1, 1]) {
+      const lapel = O(new THREE.BoxGeometry(0.032, 0.34, 0.016), topShadeMat, `${id}_lapel_${sx}`, 0.004);
+      lapel.position.set(sx * 0.068 * W, 0.25, 0.128 * W);
+      lapel.rotation.y = sx * 0.24;
+      chest.add(lapel);
+    }
+  } else if (topStyle === 'tshirt') {
+    const crew = O(new THREE.TorusGeometry(0.082, 0.018, 10, 18), topShadeMat, `${id}_crew`, 0.005);
+    crew.position.set(0, 0.464, 0.002);
+    crew.rotation.x = Math.PI / 2 + 0.14;
+    chest.add(crew);
   } else if (topStyle === 'armor') {
     for (const sx of [-1, 1]) {
       const pad = O(new THREE.SphereGeometry(0.1, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), accentMat, `${id}_pad_${sx}`, 0.012);
@@ -494,27 +600,27 @@ export function createToonCharacter(def = {}) {
 
   // Neck & Head
   const neck = new THREE.Group();
-  neck.position.y = 0.49;
+  neck.position.y = 0.485;
   chest.add(neck);
-  const neckMesh = O(new THREE.CylinderGeometry(0.048, 0.055, 0.10, 12), skinMat, `${id}_neck`, 0.01);
+  const neckMesh = O(new THREE.CylinderGeometry(0.050, 0.058, 0.105, 14), skinMat, `${id}_neck`, 0.01);
   neckMesh.position.y = 0.03;
   neck.add(neckMesh);
 
   const head = new THREE.Group();
-  head.position.y = 0.08;
+  head.position.y = 0.078;
   neck.add(head);
   const hs = body.headScale;
   const headR = 0.196 * hs;
-  const headMesh = O(new THREE.SphereGeometry(headR, 26, 20), skinMat, `${id}_head`, 0.018);
+  const headMesh = O(new THREE.SphereGeometry(headR, 28, 22), skinMat, `${id}_head`, 0.018);
   headMesh.position.y = headR * 0.92;
   headMesh.scale.set(0.97, 1.01, 0.94);
   head.add(headMesh);
 
   // Clean rounded comic ears
   for (const sx of [-1, 1]) {
-    const ear = O(new THREE.SphereGeometry(0.042 * hs, 12, 10), skinMat, `${id}_ear_${sx}`, 0.008);
-    ear.position.set(sx * headR * 0.95, headR * 0.88, -0.005);
-    ear.scale.set(0.52, 0.95, 0.78);
+    const ear = O(new THREE.SphereGeometry(0.042 * hs, 14, 10), skinMat, `${id}_ear_${sx}`, 0.008);
+    ear.position.set(sx * headR * 0.94, headR * 0.87, -0.005);
+    ear.scale.set(0.52, 0.94, 0.76);
     head.add(ear);
   }
 
@@ -522,7 +628,7 @@ export function createToonCharacter(def = {}) {
   const faceCanvasCache = new Map();
   const faceMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
   const facePatch = new THREE.Mesh(
-    new THREE.SphereGeometry(headR * 1.014, 26, 18, -Math.PI * 0.34, Math.PI * 0.68, Math.PI * 0.22, Math.PI * 0.58),
+    new THREE.SphereGeometry(headR * 1.014, 28, 20, -Math.PI * 0.34, Math.PI * 0.68, Math.PI * 0.22, Math.PI * 0.58),
     faceMat
   );
   facePatch.rotation.y = Math.PI * 0.5;
@@ -535,7 +641,7 @@ export function createToonCharacter(def = {}) {
   const skinCss = `#${new THREE.Color(skinHex).getHexString()}`;
   const faceLook = { ...look, skinCss, eyeColor: look.eyeColor != null ? `#${new THREE.Color(look.eyeColor).getHexString()}` : undefined };
   const getFaceTex = (st) => {
-    const key = `${st.emotion}|${st.mouth}|${st.eyesClosed ? 1 : 0}|${st.lookX.toFixed(2)}|${st.lookY.toFixed(2)}`;
+    const key = `${st.emotion}|${st.mouth}|${st.viseme || 'ah'}|${st.eyesClosed ? 1 : 0}|${st.lookX.toFixed(2)}|${st.lookY.toFixed(2)}`;
     let tex = faceCanvasCache.get(key);
     if (!tex) {
       const c = document.createElement('canvas');
@@ -759,19 +865,24 @@ export function createToonCharacter(def = {}) {
 
   function apply(st) {
     const t = st.t ?? 0;
-    // Subtle 12fps "on-twos" comic pose snap on secondary gesture oscillators while keeping locomotion smooth!
-    const tPose = Math.floor(t * 12) / 12 + (t - Math.floor(t * 12) / 12) * 0.35;
+    // Fluid 24fps organic animation with soft eased gesture anticipation/overshoot!
     const g1 = GESTURES[st.gesture] || GESTURES.idle;
     const g0 = GESTURES[st.gesturePrev] || g1;
-    const gb = clamp01(st.gestureBlend ?? 1);
+    const rawGb = clamp01(st.gestureBlend ?? 1);
+    const gb = rawGb >= 0.999 ? 1 : (rawGb <= 0.001 ? 0 : lerp(rawGb * rawGb * (3 - 2 * rawGb), easeOutBack(rawGb), 0.35));
+    const mouthLv = Math.max(0, Math.min(3, Math.round(st.mouth || 0)));
+    // Subtle speech-synced body energy: talking characters punctuate words naturally!
+    const talkAmp = mouthLv > 0 ? (0.35 + mouthLv * 0.22) : 0;
+    const talkPulse = talkAmp * Math.sin(t * 7.8 + seed);
+
     const pickArm = (k) => {
-      const a = evalArm(g0[k], tPose);
-      const b = evalArm(g1[k], tPose);
+      const a = evalArm(g0[k], t);
+      const b = evalArm(g1[k], t);
       return { fwd: lerp(a.fwd, b.fwd, gb), out: lerp(a.out, b.out, gb), twist: lerp(a.twist, b.twist, gb), elbow: lerp(a.elbow, b.elbow, gb) };
     };
     const aL = pickArm('L');
     const aR = pickArm('R');
-    const blendField = (f, sub, def = 0) => lerp(g0[f]?.[sub] ?? def, g1[f]?.[sub] ?? def, gb);
+    const blendField = (f, sub, def = 0) => lerp(g0[f]?.[sub] ?? def, g1[f]?.[sub] ?? def, clamp01(gb));
 
     const w = st.walk || { amount: 0, phase: 0 };
     const amt = clamp01(w.amount || 0);
@@ -782,38 +893,40 @@ export function createToonCharacter(def = {}) {
     const s = Math.sin(ph);
     const c = Math.cos(ph);
 
-    const breathe = Math.sin(t * 2 * Math.PI * 0.28 + seed);
-    const sway = fbm1(t * 0.35, seed) * (1 - amt);
+    const breathe = Math.sin(t * 2 * Math.PI * 0.30 + seed);
+    const sway = fbm1(t * 0.38, seed) * (1 - amt);
 
     hips.rotation.x = 0;
     let hipY = 0.88 - (sneak ? 0.12 * amt : 0) - (body.hunch || 0) * 0.2;
     hipY += amt * (run ? 0.055 : 0.03) * Math.abs(c) - amt * 0.012;
     let bounce = 0;
-    if ((g1.bounce || 0) > 0) bounce = Math.abs(Math.sin(t * 8)) * 0.05 * gb;
+    if ((g1.bounce || 0) > 0) bounce = Math.abs(Math.sin(t * 8)) * 0.05 * clamp01(gb);
     hips.position.y = hipY + bounce;
-    hips.position.x = sway * 0.012 + (g1.sway ? Math.sin(t * 6) * 0.05 * gb : 0);
+    hips.position.x = sway * 0.014 + (g1.sway ? Math.sin(t * 6) * 0.05 * clamp01(gb) : 0);
     hips.rotation.y = s * 0.12 * amt;
-    hips.rotation.z = sway * 0.02 + s * 0.03 * amt;
+    hips.rotation.z = sway * 0.022 + s * 0.03 * amt;
 
-    spine.rotation.x = (run ? 0.22 : sneak ? 0.32 : 0.03) * amt + blendField('spine', 'lean') + (body.hunch || 0) + (st.lean || 0);
-    spine.rotation.y = -s * 0.16 * amt;
-    spine.rotation.z = -sway * 0.02;
-    chest.scale.set(1 + breathe * 0.005, 1 + breathe * 0.010, 1 + breathe * 0.008);
-    const shoulderLift = lerp(g0.shoulders || 0, g1.shoulders || 0, gb);
-    armL.shoulder.position.y = 0.415 + shoulderLift + breathe * 0.003;
-    armR.shoulder.position.y = 0.415 + shoulderLift + breathe * 0.003;
+    spine.rotation.x = (run ? 0.22 : sneak ? 0.32 : 0.03) * amt + blendField('spine', 'lean') + (body.hunch || 0) + (st.lean || 0) + talkPulse * 0.028;
+    spine.rotation.y = -s * 0.16 * amt + talkAmp * Math.sin(t * 3.1 + seed) * 0.035;
+    spine.rotation.z = -sway * 0.022 + talkAmp * Math.cos(t * 4.2 + seed) * 0.022;
+    chest.scale.set(1 + breathe * 0.006, 1 + breathe * 0.012, 1 + breathe * 0.009);
+    const shoulderLift = lerp(g0.shoulders || 0, g1.shoulders || 0, clamp01(gb));
+    armL.shoulder.position.y = 0.415 + shoulderLift + breathe * 0.0035 + Math.abs(talkPulse) * 0.005;
+    armR.shoulder.position.y = 0.415 + shoulderLift + breathe * 0.0035 + Math.abs(talkPulse) * 0.005;
 
     const idleWeight = st.gesture === 'idle' || !st.gesture ? 1 : 0.25;
     const swingL = -s * (run ? 0.9 : sneak ? 0.2 : 0.45) * amt * idleWeight;
     const swingR = s * (run ? 0.9 : sneak ? 0.2 : 0.45) * amt * idleWeight;
     const elbowRun = run ? 1.25 * amt * idleWeight : 0.15 * amt * idleWeight;
-    const breathArm = breathe * 0.015;
-    const setArm = (arm, a, side, swing) => {
-      arm.shoulder.rotation.set(-(a.fwd + swing + breathArm), side * a.twist, side * (a.out + Math.abs(breathArm)));
-      arm.elbow.rotation.set(-(a.elbow + elbowRun), 0, 0);
+    const breathArm = breathe * 0.016;
+    const talkArmL = talkAmp * Math.sin(t * 5.2 + seed) * 0.06;
+    const talkArmR = talkAmp * Math.cos(t * 4.7 + seed) * 0.07;
+    const setArm = (arm, a, side, swing, talkAdd) => {
+      arm.shoulder.rotation.set(-(a.fwd + swing + breathArm + talkAdd), side * a.twist, side * (a.out + Math.abs(breathArm) + Math.abs(talkAdd) * 0.35));
+      arm.elbow.rotation.set(-(a.elbow + elbowRun + Math.abs(talkAdd) * 0.7), 0, 0);
     };
-    setArm(armL, aL, -1, swingL);
-    setArm(armR, aR, 1, swingR);
+    setArm(armL, aL, -1, swingL, talkArmL);
+    setArm(armR, aR, 1, swingR, talkArmR);
     const openL = (gb > 0.5 ? g1.openL : g0.openL) || false;
     const openR = (gb > 0.5 ? g1.openR : g0.openR) || false;
     armL.open.visible = openL; armL.mitten.visible = !openL;
@@ -827,7 +940,7 @@ export function createToonCharacter(def = {}) {
         leg.knee.rotation.set(1.5, 0, 0);
         leg.foot.rotation.set(0, 0, 0);
       }
-      spine.rotation.x = -0.05 + blendField('spine', 'lean');
+      spine.rotation.x = -0.05 + blendField('spine', 'lean') + (st.lean || 0) + talkPulse * 0.025;
     } else if (pose === 'crouch') {
       hips.position.y = 0.5;
       legL.thigh.rotation.set(-1.6, 0, -0.15); legL.knee.rotation.set(2.2, 0, 0); legL.foot.rotation.set(-0.6, 0, 0);
@@ -859,18 +972,19 @@ export function createToonCharacter(def = {}) {
 
     const anim = st.anim;
     const au = clamp01(st.animU ?? 0);
-    let headAddPitch = 0;
-    let headAddYaw = 0;
-    let headAddRoll = 0;
+    // Speech-driven micro head nods & tilted emphasis make dialogue feel alive!
+    let headAddPitch = talkPulse * 0.055;
+    let headAddYaw = talkAmp * Math.sin(t * 3.8 + seed * 1.3) * 0.04;
+    let headAddRoll = talkAmp * Math.sin(t * 2.9 + seed) * 0.035;
     root.userData.yOffset = 0;
-    if (anim === 'nod') headAddPitch = Math.sin(au * Math.PI * 6) * 0.22 * (1 - au);
-    else if (anim === 'shake_head') headAddYaw = Math.sin(au * Math.PI * 8) * 0.35 * (1 - au * 0.6);
-    else if (anim === 'laugh') { hips.position.y += Math.abs(Math.sin(t * 14)) * 0.025; spine.rotation.x -= 0.12; headAddPitch = -0.2; }
+    if (anim === 'nod') headAddPitch += Math.sin(au * Math.PI * 6) * 0.22 * (1 - au);
+    else if (anim === 'shake_head') headAddYaw += Math.sin(au * Math.PI * 8) * 0.35 * (1 - au * 0.6);
+    else if (anim === 'laugh') { hips.position.y += Math.abs(Math.sin(t * 14)) * 0.025; spine.rotation.x -= 0.12; headAddPitch -= 0.2; }
     else if (anim === 'jump') { const j = Math.sin(clamp01(au * 1.6) * Math.PI); root.userData.yOffset = j * 0.45; legL.knee.rotation.x += j * 0.6; legR.knee.rotation.x += j * 0.6; }
     else if (anim === 'bow') { spine.rotation.x += Math.sin(clamp01(au) * Math.PI) * 0.75; }
     else if (anim === 'collapse') { const f = clamp01(au * 1.4); hips.position.y = lerp(hips.position.y, 0.2, f); spine.rotation.x += f * 0.9; legL.knee.rotation.x += f * 1.6; legR.knee.rotation.x += f * 1.7; legL.thigh.rotation.x -= f * 1.4; legR.thigh.rotation.x -= f * 1.3; }
     else if (anim === 'float') { root.userData.yOffset = 0.25 + Math.sin(t * 1.6) * 0.08; legL.knee.rotation.x = 0.4; legR.knee.rotation.x = 0.3; }
-    else if (anim === 'creep') { spine.rotation.x += 0.25; headAddPitch = -0.3; headAddRoll = Math.sin(t * 1.3) * 0.15; }
+    else if (anim === 'creep') { spine.rotation.x += 0.25; headAddPitch -= 0.3; headAddRoll += Math.sin(t * 1.3) * 0.15; }
     if (g1.shiver || anim === 'shiver') {
       const shv = Math.sin(t * 47) * 0.012;
       chest.position.x = shv;
@@ -891,7 +1005,8 @@ export function createToonCharacter(def = {}) {
 
     const tex = getFaceTex({
       emotion: st.emotion || 'neutral',
-      mouth: Math.max(0, Math.min(3, Math.round(st.mouth || 0))),
+      mouth: mouthLv,
+      viseme: st.viseme || 'ah',
       eyesClosed: Boolean(st.blink),
       lookX: Math.round((st.lookX || 0) * 4) / 4,
       lookY: Math.round((st.lookY || 0) * 4) / 4,
@@ -926,45 +1041,45 @@ export function createToonCharacter(def = {}) {
   };
 }
 
-/* ─────────────────── FLUFFY LIGNE CLAIRE HAIR ─────────────────── */
+/* ─────────────────── STUDIO LIGNE CLAIRE HAIR ─────────────────── */
 
 function buildHair(head, style, hairMat, R, look, O, id) {
   const cy = R * 0.92;
   const hairInk = `${id}_hair`;
 
-  const cap = (phiLen = Math.PI * 0.52, scale = 1.08, tilt = -0.38, y = 0.048) => {
-    const m = O(new THREE.SphereGeometry(R * scale, 22, 16, 0, Math.PI * 2, 0, phiLen), hairMat, hairInk, 0.016);
-    m.position.set(0, cy + y, -0.024);
+  const cap = (phiLen = Math.PI * 0.54, scale = 1.07, tilt = -0.34, y = 0.034) => {
+    const m = O(new THREE.SphereGeometry(R * scale, 26, 18, 0, Math.PI * 2, 0, phiLen), hairMat, hairInk, 0.016);
+    m.position.set(0, cy + y, -0.022);
     m.rotation.x = tilt;
     head.add(m);
     return m;
   };
 
-  // Fluffy rounded side & crown puffs sharing `hairInk` so outer hair has a warm scalloped comic silhouette!
-  const addFluffyCrown = (spread = 1.0) => {
+  // Sculpted natural comic crown & side volume hugging the skull cleanly (no bumpy floating mushroom gaps!)
+  const addFluffyCrown = (spread = 0.94) => {
     const puffs = [
-      [0, R * 0.72, 0.02, 0.62],
-      [-R * 0.62 * spread, R * 0.48, 0.02, 0.52],
-      [ R * 0.62 * spread, R * 0.48, 0.02, 0.52],
-      [-R * 0.78 * spread, R * 0.18, -0.05, 0.44],
-      [ R * 0.78 * spread, R * 0.18, -0.05, 0.44],
-      [0, R * 0.42, -R * 0.58, 0.60],
+      [0, R * 0.62, -0.01, 0.62],
+      [-R * 0.56 * spread, R * 0.42, -0.02, 0.53],
+      [ R * 0.56 * spread, R * 0.42, -0.02, 0.53],
+      [-R * 0.72 * spread, R * 0.14, -0.08, 0.45],
+      [ R * 0.72 * spread, R * 0.14, -0.08, 0.45],
+      [0, R * 0.34, -R * 0.56, 0.62],
     ];
     for (const [px, py, pz, pr] of puffs) {
-      const p = O(new THREE.SphereGeometry(R * pr, 14, 12), hairMat, hairInk, 0.014);
+      const p = O(new THREE.SphereGeometry(R * pr, 16, 12), hairMat, hairInk, 0.014);
       p.position.set(px, cy + py, pz);
       head.add(p);
     }
   };
 
-  // Fluffy parted Ligne Claire bangs sitting cleanly ABOVE eyebrows (unified hairInk -> zero forehead rings!)
-  const bangs = (n = 4, len = 0.048, spread = 0.72) => {
+  // Smooth feathered Ligne Claire bangs sitting cleanly ABOVE expressive eyebrows
+  const bangs = (n = 5, len = 0.048, spread = 0.78) => {
     for (let i = 0; i < n; i++) {
       const a = (i / Math.max(1, n - 1) - 0.5) * spread;
-      const b = O(new THREE.CapsuleGeometry(R * 0.21, len, 6, 10), hairMat, hairInk, 0.008);
-      b.scale.set(1.2, 0.9, 0.65);
-      b.position.set(Math.sin(a) * R * 0.76, cy + R * 0.68, Math.cos(a) * R * 0.72);
-      b.rotation.set(0.28, 0, -a * 0.52);
+      const b = O(new THREE.CapsuleGeometry(R * 0.20, len, 6, 12), hairMat, hairInk, 0.008);
+      b.scale.set(1.22, 0.88, 0.60);
+      b.position.set(Math.sin(a) * R * 0.74, cy + R * 0.67, Math.cos(a) * R * 0.71);
+      b.rotation.set(0.28, 0, -a * 0.48);
       head.add(b);
     }
   };
@@ -974,36 +1089,36 @@ function buildHair(head, style, hairMat, R, look, O, id) {
     case 'bald':
       break;
     case 'buzz':
-      cap(Math.PI * 0.5, 1.03, -0.2, 0.01);
+      cap(Math.PI * 0.52, 1.03, -0.2, 0.008);
       break;
     case 'short':
       cap();
-      addFluffyCrown(0.96);
-      bangs(4, 0.065, 0.68);
+      addFluffyCrown(0.92);
+      bangs(5, 0.058, 0.74);
       break;
     case 'spiky': {
       cap(Math.PI * 0.55, 1.06, -0.2);
-      addFluffyCrown(1.04);
+      addFluffyCrown(1.0);
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2 + 0.3;
         const sp = O(new THREE.CapsuleGeometry(R * 0.22, 0.08, 6, 10), hairMat, hairInk, 0.010);
-        sp.position.set(Math.sin(a) * R * 0.58, cy + R * 0.82, Math.cos(a) * R * 0.48 - 0.02);
+        sp.position.set(Math.sin(a) * R * 0.58, cy + R * 0.74, Math.cos(a) * R * 0.48 - 0.02);
         sp.rotation.set(Math.cos(a) * 0.55, 0, -Math.sin(a) * 0.55);
         head.add(sp);
       }
-      bangs(4, 0.075, 0.76);
+      bangs(5, 0.068, 0.78);
       break;
     }
     case 'curly': {
       for (let i = 0; i < 14; i++) {
         const a = (i / 14) * Math.PI * 2;
-        const ring = i % 2 ? 0.78 : 0.96;
+        const ring = i % 2 ? 0.78 : 0.94;
         const s = O(new THREE.SphereGeometry(R * 0.38, 12, 10), hairMat, hairInk, 0.012);
-        s.position.set(Math.sin(a) * R * ring, cy + R * (0.52 + (i % 3) * 0.14), Math.cos(a) * R * ring * 0.86 - 0.04);
+        s.position.set(Math.sin(a) * R * ring, cy + R * (0.46 + (i % 3) * 0.14), Math.cos(a) * R * ring * 0.86 - 0.04);
         head.add(s);
       }
       const top = O(new THREE.SphereGeometry(R * 0.64, 14, 12), hairMat, hairInk, 0.014);
-      top.position.set(0, cy + R * 0.82, -0.03); head.add(top);
+      top.position.set(0, cy + R * 0.74, -0.03); head.add(top);
       break;
     }
     case 'long':
@@ -1011,18 +1126,19 @@ function buildHair(head, style, hairMat, R, look, O, id) {
     case 'twintails':
     case 'bun':
     case 'bob': {
-      cap(Math.PI * 0.6, 1.08, -0.18);
-      addFluffyCrown(1.0);
-      bangs(5, 0.07, 0.82);
+      cap(Math.PI * 0.58, 1.07, -0.22, 0.036);
+      addFluffyCrown(0.95);
+      bangs(5, 0.052, 0.82);
       if (style === 'long' || style === 'bob') {
         const len = style === 'long' ? 0.48 : 0.22;
-        const back = O(new THREE.CapsuleGeometry(R * 0.86, len, 8, 14), hairMat, hairInk, 0.016);
-        back.scale.set(1.04, 1, 0.54);
-        back.position.set(0, cy - len * 0.42, -R * 0.40);
+        const back = O(new THREE.CapsuleGeometry(R * 0.88, len, 8, 16), hairMat, hairInk, 0.016);
+        back.scale.set(1.04, 1, 0.56);
+        back.position.set(0, cy - len * 0.44, -R * 0.38);
         head.add(back);
         for (const sx of [-1, 1]) {
-          const lock = O(new THREE.CapsuleGeometry(R * 0.30, len * 0.82, 6, 12), hairMat, `${id}_sidelock_${sx}`, 0.012);
-          lock.position.set(sx * R * 0.86, cy - len * 0.30, 0.02);
+          // Unified hairInk on side locks -> smooth continuous Ligne Claire bob/long hair silhouette!
+          const lock = O(new THREE.CapsuleGeometry(R * 0.31, len * 0.84, 6, 12), hairMat, hairInk, 0.012);
+          lock.position.set(sx * R * 0.84, cy - len * 0.32, -0.01);
           head.add(lock);
         }
       }

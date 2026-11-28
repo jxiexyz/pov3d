@@ -27,19 +27,23 @@ function shade(color, amt) {
 function canvasTex(key, w, h, draw, { repeat = [1, 1], nearest = false } = {}) {
   const k = `${key}|${repeat.join('x')}`;
   if (cache.has(k)) return cache.get(k);
+  const scale = Math.max(1, Math.min(2, Math.floor(1024 / Math.max(w, h))));
   const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+  canvas.width = w * scale;
+  canvas.height = h * scale;
   const ctx = canvas.getContext('2d');
+  ctx.save();
+  ctx.scale(scale, scale);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   draw(ctx, w, h);
+  ctx.restore();
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeat[0], repeat[1]);
-  tex.anisotropy = 4;
+  tex.anisotropy = 16;
   if (nearest) {
     tex.minFilter = THREE.NearestFilter;
     tex.magFilter = THREE.NearestFilter;
@@ -403,6 +407,15 @@ export const TEX = {
           const wh = rh * 0.58;
           ctx.fillStyle = lit ? hex(litColor) : hex(darkColor);
           ctx.fillRect(wx, wy, ww, wh);
+          // Crisp Ligne Claire diagonal glass glint
+          ctx.fillStyle = lit ? 'rgba(255,255,255,0.28)' : 'rgba(186,230,253,0.16)';
+          ctx.beginPath();
+          ctx.moveTo(wx + 2, wy + wh * 0.65);
+          ctx.lineTo(wx + ww * 0.58, wy + 2);
+          ctx.lineTo(wx + ww * 0.85, wy + 2);
+          ctx.lineTo(wx + 2, wy + wh * 0.92);
+          ctx.closePath();
+          ctx.fill();
           ctx.strokeStyle = INK_HEX;
           ctx.lineWidth = 2;
           ctx.strokeRect(wx, wy, ww, wh);

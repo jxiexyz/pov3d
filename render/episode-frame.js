@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, createToonStage, ToonCaptionOverlayRenderer, PostPipeline } from '../src/index.js';
+import { clamp, createToonStage, ToonCaptionOverlayRenderer, PostPipeline, getAlexSpeaker } from '../src/index.js';
 
 const q = new URLSearchParams(location.search);
 const slug = q.get('episode') || 'buried-clay-pots';
@@ -156,12 +156,16 @@ window.__ready = (async () => {
       choiceUI: stageState.choiceUI ?? beat.choiceUI ?? null,
       captionStyle: stageState.captionStyle ?? beat.captionStyle ?? 'clean',
       highlight: stageState.captionHighlight ?? '#fde047',
-      speaker: captionWho ? (episode.cast || []).find((c) => c.id === captionWho) || null : null,
+      speaker: captionWho
+        ? ((episode.cast || []).find((c) => c.id === captionWho)
+          || (String(captionWho).toLowerCase() === 'alex' ? getAlexSpeaker() : null))
+        : null,
       titleCard: beat.titleCard || null,
       beatLocalTime: localTime,
       beatDuration: beatDur,
       hud: stageState.hud ?? beat.hud ?? null,
       globalTime: t,
+      speedLines: stageState.speedLines ?? beat.speedLines ?? 0,
     });
   };
 
