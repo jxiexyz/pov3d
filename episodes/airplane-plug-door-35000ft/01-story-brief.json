@@ -1,0 +1,60 @@
+{
+  "slug": "airplane-plug-door-35000ft",
+  "title": "Why Nobody Can Open an Airplane Door at 35,000 Feet",
+  "language": "en-US",
+  "targetDurationSec": 58,
+  "factCore": {
+    "hook": "At 35,000 feet, pulling the red emergency exit handle on an airliner is physically impossible even for 100 people.",
+    "verifiedFact": "Commercial airliners use beveled inward-opening plug doors larger than the fuselage opening. At 35,000 ft cruising altitude, outside air pressure is ~3.5 PSI while cabin pressure stays around ~11.8 PSI (~8.3 PSI differential). Across a ~2,400 sq-in door, outward cabin air pressure pins the plug door into its frame with ~20,000+ pounds (~10 tons) of force. Rare real-world mid-air door openings only occurred at very low altitude (~700 ft on approach) when cabin pressure equalized to zero.",
+    "foreshadowingClue": "The angled metallic beveled wedge around the door frame and the red 'PULL INWARD FIRST' schematic sticker beside the cabin pressure readout (35,000 FT / ΔP 8.3 PSI).",
+    "sources": [
+      "FAA Aircraft Pressurization & Plug Door Certification Standards (14 CFR §25.783)",
+      "Boeing / Airbus Commercial Plug-Type Cabin Door Engineering Specifications"
+    ]
+  },
+  "setting": {
+    "envId": "airliner_exit_cabin",
+    "sky": "twilight",
+    "weather": null,
+    "keyLandmarks": [
+      "Closed pressurized cylindrical fuselage cabin with curved ceiling ribs & amber LED cove lighting",
+      "Hero beveled metallic aerospace Plug Door with rotating red release handle & 'PULL INWARD FIRST' decal",
+      "Oval cabin windows looking out over twilight cloud deck, swept jet wing & flashing wingtip strobe",
+      "Illuminated central cabin aisle with rows of sculpted seats & overhead luggage bins",
+      "Animated rolling stainless-steel galley service cart & wall-mounted cabin pressure telemetry display",
+      "3D animated blue/amber outward air-pressure force arrows demonstrating 8.3 PSI / 20,000 LBS seal"
+    ]
+  },
+  "cast": [
+    {
+      "id": "alex",
+      "role": "pov_mc",
+      "voiceRole": "alex",
+      "description": "First-person POV passenger seated in Exit Row 14A wearing canonical navy/amber-orange bomber jacket & sky-blue analog watch"
+    },
+    {
+      "id": "chloe",
+      "role": "companion",
+      "voiceRole": "companion",
+      "description": "Alex's travel companion seated in Exit Row 14B; coral-pink cardigan, bob hair, expressive wide-eyed reactions"
+    },
+    {
+      "id": "marcus",
+      "role": "stranger_or_expert",
+      "voiceRole": "stranger_or_expert",
+      "description": "Calm veteran Chief Purser / ex-aerospace mechanic in crisp navy airline uniform with gold epaulets pushing the galley cart down the aisle"
+    }
+  ],
+  "beats": [
+    { "id": "b01_hook", "phase": "hook", "approxSec": 5.0, "visualFocus": "Alex's POV hand nears red EXIT lever at 35,000 ft; Chloe panics beside him", "sfxCue": "cabin jet hum + sudden seat-belt chime + gasp" },
+    { "id": "b02_setup_clue", "phase": "setup", "approxSec": 7.5, "visualFocus": "Pan from Chloe to close-up of beveled plug-door wedge + PULL INWARD sticker + 35,000 FT display", "sfxCue": "subtle metallic ping + jet turbine drone" },
+    { "id": "b03_marcus_cart", "phase": "escalation", "approxSec": 6.5, "visualFocus": "Chief Purser Marcus walks down illuminated aisle pushing stainless-steel galley cart, stops cleanly beside Row 14", "sfxCue": "galley cart wheels rolling + brake click" },
+    { "id": "b04_pull_test", "phase": "escalation", "approxSec": 5.5, "visualFocus": "Alex grips the red release handle and pulls hard; lever barely twitches 2 deg and locks solid", "sfxCue": "heavy metal clunk + strained creak" },
+    { "id": "b05_plug_reveal", "phase": "twist", "approxSec": 8.0, "visualFocus": "Marcus points to beveled door wedge; glowing 3D pressure arrows animate outward pinning door into frame", "sfxCue": "deep pressurized bass swell + pneumatic whoosh" },
+    { "id": "b06_math_reveal", "phase": "twist", "approxSec": 8.5, "visualFocus": "Pan from oval window (flashing wingtip strobe over clouds) to glowing 20,000 LBS / ΔP 8.3 PSI telemetry panel", "sfxCue": "rising synth pulse + crisp digital readout chime" },
+    { "id": "b07_elephants", "phase": "payoff", "approxSec": 5.0, "visualFocus": "Pan to amazed Chloe wide-eyed reacting to two-elephants force comparison", "sfxCue": "warm comic sting" },
+    { "id": "b08_runway_catch", "phase": "twist", "approxSec": 8.0, "visualFocus": "Marcus reveals 700 FT approach (ΔP 0.0 PSI) vs 35,000 FT cruise (20,000 LBS) on cabin screen", "sfxCue": "radar ping + sharp reveal chime" },
+    { "id": "b09_punchline", "phase": "payoff", "approxSec": 5.0, "visualFocus": "Alex relaxes in Exit Row 14A; Chloe clicks seatbelt smiling", "sfxCue": "seatbelt click + warm relaxed synth chord" },
+    { "id": "b10_choice_ui", "phase": "cliffhanger", "approxSec": 2.8, "visualFocus": "Soft-blurred cabin exit row with A/B interactive comment card", "sfxCue": "subtle chime resolve" }
+  ]
+}

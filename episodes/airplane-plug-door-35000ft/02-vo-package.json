@@ -1,0 +1,510 @@
+{
+  "slug": "airplane-plug-door-35000ft",
+  "language": "en-US",
+  "audioReady": true,
+  "voiceFile": "episodes/airplane-plug-door-35000ft/voice.mp3",
+  "lipsyncFile": "episodes/airplane-plug-door-35000ft/lipsync.js",
+  "fps": 24,
+  "totalDurationSec": 81.94,
+  "totalFrames": 1967,
+  "beatTimings": {
+    "b01_hook": {
+      "start": 0.0,
+      "end": 4.62
+    },
+    "b02_setup_clue": {
+      "start": 4.62,
+      "end": 15.36
+    },
+    "b03_marcus_cart": {
+      "start": 15.36,
+      "end": 23.85
+    },
+    "b04_pull_test": {
+      "start": 23.85,
+      "end": 29.76
+    },
+    "b05_plug_reveal": {
+      "start": 29.76,
+      "end": 41.57
+    },
+    "b06_math_reveal": {
+      "start": 41.57,
+      "end": 54.25
+    },
+    "b07_elephants": {
+      "start": 54.25,
+      "end": 60.44
+    },
+    "b08_runway_catch": {
+      "start": 60.44,
+      "end": 70.95
+    },
+    "b09_punchline": {
+      "start": 70.95,
+      "end": 79.34
+    },
+    "b10_choice_ui": {
+      "start": 79.34,
+      "end": 81.94
+    }
+  },
+  "dialogue": [
+    {
+      "id": "d01",
+      "beatId": "b01_hook",
+      "speaker": "chloe",
+      "startSec": 0.2,
+      "endSec": 4.46,
+      "text": "[gasps] Hey! Don't touch that red handle! We're at thirty-five thousand feet!",
+      "captionChunks": [
+        {
+          "start": 0.2,
+          "end": 1.478,
+          "who": "chloe",
+          "text": "Hey! *Don't touch*"
+        },
+        {
+          "start": 1.478,
+          "end": 2.756,
+          "who": "chloe",
+          "text": "that *red handle!*"
+        },
+        {
+          "start": 2.756,
+          "end": 4.46,
+          "who": "chloe",
+          "text": "We're at *35,000 feet!*"
+        }
+      ]
+    },
+    {
+      "id": "d02",
+      "beatId": "b02_setup_clue",
+      "speaker": "chloe",
+      "startSec": 4.62,
+      "endSec": 9.24,
+      "text": "[nervous] One slip and that door flies open, and we all get sucked into the sky.",
+      "captionChunks": [
+        {
+          "start": 4.62,
+          "end": 5.88,
+          "who": "chloe",
+          "text": "One slip and"
+        },
+        {
+          "start": 5.88,
+          "end": 7.56,
+          "who": "chloe",
+          "text": "that door *flies open,*"
+        },
+        {
+          "start": 7.56,
+          "end": 9.24,
+          "who": "chloe",
+          "text": "we get *sucked outside!*"
+        }
+      ]
+    },
+    {
+      "id": "d03",
+      "beatId": "b02_setup_clue",
+      "speaker": "alex",
+      "startSec": 9.4,
+      "endSec": 15.2,
+      "text": "[curious] Wait... why does the sticker say pull inward? And why is the metal edge shaped like a wedge?",
+      "captionChunks": [
+        {
+          "start": 9.4,
+          "end": 11.333,
+          "who": "alex",
+          "text": "*Wait...* why does it say"
+        },
+        {
+          "start": 11.333,
+          "end": 12.107,
+          "who": "alex",
+          "text": "*pull inward?*"
+        },
+        {
+          "start": 12.107,
+          "end": 13.653,
+          "who": "alex",
+          "text": "And why's the frame"
+        },
+        {
+          "start": 13.653,
+          "end": 15.2,
+          "who": "alex",
+          "text": "shaped like a *wedge?*"
+        }
+      ]
+    },
+    {
+      "id": "d04",
+      "beatId": "b03_marcus_cart",
+      "speaker": "marcus",
+      "startSec": 15.36,
+      "endSec": 20.53,
+      "text": "[chuckles] Go ahead, kid. Grab that handle with both hands. Pull as hard as you can.",
+      "captionChunks": [
+        {
+          "start": 15.36,
+          "end": 16.394,
+          "who": "marcus",
+          "text": "Go ahead, *kid.*"
+        },
+        {
+          "start": 16.394,
+          "end": 17.428,
+          "who": "marcus",
+          "text": "Grab that handle"
+        },
+        {
+          "start": 17.428,
+          "end": 18.462,
+          "who": "marcus",
+          "text": "with *both hands.*"
+        },
+        {
+          "start": 18.462,
+          "end": 20.53,
+          "who": "marcus",
+          "text": "Pull as *hard* as you can."
+        }
+      ]
+    },
+    {
+      "id": "d05",
+      "beatId": "b03_marcus_cart",
+      "speaker": "chloe",
+      "startSec": 20.69,
+      "endSec": 23.69,
+      "text": "[gasps] Are you crazy?! You work here!",
+      "captionChunks": [
+        {
+          "start": 20.69,
+          "end": 22.19,
+          "who": "chloe",
+          "text": "Are you *crazy?!*"
+        },
+        {
+          "start": 22.19,
+          "end": 23.69,
+          "who": "chloe",
+          "text": "You *work* here!"
+        }
+      ]
+    },
+    {
+      "id": "d06",
+      "beatId": "b04_pull_test",
+      "speaker": "alex",
+      "startSec": 23.85,
+      "endSec": 29.6,
+      "text": "[straining] Okay... wait. It's not even budging. Is this thing welded shut?",
+      "captionChunks": [
+        {
+          "start": 23.85,
+          "end": 24.895,
+          "who": "alex",
+          "text": "Okay... *wait.*"
+        },
+        {
+          "start": 24.895,
+          "end": 26.986,
+          "who": "alex",
+          "text": "It's *not even budging.*"
+        },
+        {
+          "start": 26.986,
+          "end": 29.6,
+          "who": "alex",
+          "text": "Is this thing *welded shut?*"
+        }
+      ]
+    },
+    {
+      "id": "d07",
+      "beatId": "b05_plug_reveal",
+      "speaker": "marcus",
+      "startSec": 29.76,
+      "endSec": 35.19,
+      "text": "[calmly] Better than welds. Look at that beveled frame. The door is bigger than the hole it sits in.",
+      "captionChunks": [
+        {
+          "start": 29.76,
+          "end": 30.924,
+          "who": "marcus",
+          "text": "Better than *welds.*"
+        },
+        {
+          "start": 30.924,
+          "end": 32.863,
+          "who": "marcus",
+          "text": "Look at that *beveled frame.*"
+        },
+        {
+          "start": 32.863,
+          "end": 34.026,
+          "who": "marcus",
+          "text": "The door's *bigger*"
+        },
+        {
+          "start": 34.026,
+          "end": 35.19,
+          "who": "marcus",
+          "text": "than the *hole.*"
+        }
+      ]
+    },
+    {
+      "id": "d08",
+      "beatId": "b05_plug_reveal",
+      "speaker": "marcus",
+      "startSec": 35.35,
+      "endSec": 41.41,
+      "text": "It's a plug door. Like a giant bathtub stopper. To open it, you have to pull it inward first.",
+      "captionChunks": [
+        {
+          "start": 35.35,
+          "end": 36.966,
+          "who": "marcus",
+          "text": "It's a *plug door.*"
+        },
+        {
+          "start": 36.966,
+          "end": 38.582,
+          "who": "marcus",
+          "text": "Like a *bathtub stopper.*"
+        },
+        {
+          "start": 38.582,
+          "end": 40.602,
+          "who": "marcus",
+          "text": "You have to pull it"
+        },
+        {
+          "start": 40.602,
+          "end": 41.41,
+          "who": "marcus",
+          "text": "*inward* first."
+        }
+      ]
+    },
+    {
+      "id": "d09",
+      "beatId": "b06_math_reveal",
+      "speaker": "marcus",
+      "startSec": 41.57,
+      "endSec": 48.31,
+      "text": "[dramatic] Outside that window, the air is thin. Inside here, we pump in eight pounds per square inch more pressure.",
+      "captionChunks": [
+        {
+          "start": 41.57,
+          "end": 43.676,
+          "who": "marcus",
+          "text": "Outside, the air is *thin.*"
+        },
+        {
+          "start": 43.676,
+          "end": 45.361,
+          "who": "marcus",
+          "text": "Inside, we pump in"
+        },
+        {
+          "start": 45.361,
+          "end": 47.468,
+          "who": "marcus",
+          "text": "*eight pounds* per square inch"
+        },
+        {
+          "start": 47.468,
+          "end": 48.31,
+          "who": "marcus",
+          "text": "more *pressure.*"
+        }
+      ]
+    },
+    {
+      "id": "d10",
+      "beatId": "b06_math_reveal",
+      "speaker": "marcus",
+      "startSec": 48.47,
+      "endSec": 54.09,
+      "text": "Multiply that across this whole door... and twenty thousand pounds of air is pinning it shut.",
+      "captionChunks": [
+        {
+          "start": 48.47,
+          "end": 49.767,
+          "who": "marcus",
+          "text": "Multiply that across"
+        },
+        {
+          "start": 49.767,
+          "end": 51.064,
+          "who": "marcus",
+          "text": "this whole door..."
+        },
+        {
+          "start": 51.064,
+          "end": 52.361,
+          "who": "marcus",
+          "text": "*twenty thousand pounds*"
+        },
+        {
+          "start": 52.361,
+          "end": 54.09,
+          "who": "marcus",
+          "text": "is *pinning it shut.*"
+        }
+      ]
+    },
+    {
+      "id": "d11",
+      "beatId": "b07_elephants",
+      "speaker": "chloe",
+      "startSec": 54.25,
+      "endSec": 60.28,
+      "text": "[amazed] Wait... twenty thousand pounds? That's like two full-grown elephants sitting on the handle!",
+      "captionChunks": [
+        {
+          "start": 54.25,
+          "end": 55.895,
+          "who": "chloe",
+          "text": "*Twenty thousand pounds?!*"
+        },
+        {
+          "start": 55.895,
+          "end": 58.087,
+          "who": "chloe",
+          "text": "That's like *two elephants*"
+        },
+        {
+          "start": 58.087,
+          "end": 60.28,
+          "who": "chloe",
+          "text": "sitting on the *handle!*"
+        }
+      ]
+    },
+    {
+      "id": "d12",
+      "beatId": "b08_runway_catch",
+      "speaker": "alex",
+      "startSec": 60.44,
+      "endSec": 64.62,
+      "text": "[curious] Hold on. Then how did that guy on the news actually open an airplane door?",
+      "captionChunks": [
+        {
+          "start": 60.44,
+          "end": 61.137,
+          "who": "alex",
+          "text": "*Hold on.*"
+        },
+        {
+          "start": 61.137,
+          "end": 63.227,
+          "who": "alex",
+          "text": "How'd that guy on the news"
+        },
+        {
+          "start": 63.227,
+          "end": 64.62,
+          "who": "alex",
+          "text": "*actually open* a door?"
+        }
+      ]
+    },
+    {
+      "id": "d13",
+      "beatId": "b08_runway_catch",
+      "speaker": "marcus",
+      "startSec": 64.78,
+      "endSec": 70.79,
+      "text": "[dryly] Check the altitude. He was seven hundred feet off the runway. Down there, pressure drops to zero.",
+      "captionChunks": [
+        {
+          "start": 64.78,
+          "end": 66.167,
+          "who": "marcus",
+          "text": "Check the *altitude.*"
+        },
+        {
+          "start": 66.167,
+          "end": 67.554,
+          "who": "marcus",
+          "text": "Seven hundred feet"
+        },
+        {
+          "start": 67.554,
+          "end": 68.941,
+          "who": "marcus",
+          "text": "off the *runway.*"
+        },
+        {
+          "start": 68.941,
+          "end": 70.79,
+          "who": "marcus",
+          "text": "Down there, pressure's *zero.*"
+        }
+      ]
+    },
+    {
+      "id": "d14",
+      "beatId": "b09_punchline",
+      "speaker": "alex",
+      "startSec": 70.95,
+      "endSec": 75.39,
+      "text": "[chuckles] So up here, physics is the world's strongest deadbolt.",
+      "captionChunks": [
+        {
+          "start": 70.95,
+          "end": 72.43,
+          "who": "alex",
+          "text": "So up here,"
+        },
+        {
+          "start": 72.43,
+          "end": 74.403,
+          "who": "alex",
+          "text": "*physics* is the world's"
+        },
+        {
+          "start": 74.403,
+          "end": 75.39,
+          "who": "alex",
+          "text": "*strongest deadbolt.*"
+        }
+      ]
+    },
+    {
+      "id": "d15",
+      "beatId": "b09_punchline",
+      "speaker": "chloe",
+      "startSec": 75.64,
+      "endSec": 79.09,
+      "text": "[sighs] Fine. Still keeping my seatbelt on though.",
+      "captionChunks": [
+        {
+          "start": 75.64,
+          "end": 76.133,
+          "who": "chloe",
+          "text": "*Fine.*"
+        },
+        {
+          "start": 76.133,
+          "end": 77.611,
+          "who": "chloe",
+          "text": "Still keeping my"
+        },
+        {
+          "start": 77.611,
+          "end": 79.09,
+          "who": "chloe",
+          "text": "*seatbelt on* though."
+        }
+      ]
+    }
+  ]
+}

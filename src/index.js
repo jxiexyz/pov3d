@@ -20,3 +20,4 @@ export { GENRES, GENRE_NAMES, resolveMood } from './world/moods.js';
 export { createToonCharacter, GESTURES, EMOTION_NAMES } from './characters/toon-character.js';
 export { ALEX_PROFILE, getAlexPovConfig, getAlexSpeaker, getAlexCharacterDef } from './characters/alex-profile.js';
 export { EASE, ease, evalVectorKeys, buildPath } from './core/timeline.js';
+export { AIRCRAFT_KIT, buildAirlineSeat, buildGalleyServiceCart, buildPressurizedPlugDoor, buildPressureForceArrows } from './world/aircraft-cabin-kit.js';

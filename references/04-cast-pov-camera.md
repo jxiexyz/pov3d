@@ -69,7 +69,7 @@ Hidden by default (`defaultPov: 'none'`). Enable per beat only when the shot cal
 ### Valid Poses & Held Props
 - `pose`: `'stand' | 'sit' | 'crouch' | 'lie'`
 - `hold`: `null | 'phone' | 'umbrella' | 'flashlight' | 'sword' | 'cup' | 'book' | 'candle' | 'bag'`
-- Walking along a path: `path: [[x1, z1], [x2, z2]]`, `walk: 'walk' | 'run' | 'sneak' | 'stumble'`, optional `startAt` (0..1), `arrive` (0..1).
+- Walking along a path: `pos: [xStart, zStart]` (MUST be the **start** coordinate, NOT destination — `UniversalStage` prepends `pos` to `path` if different!), `path: [[xStart, zStart], [xEnd, zEnd]]`, `walk: 'walk' | 'run' | 'sneak' | 'stumble'`, optional `startAt` (0..1), `arrive` (0..1). Note: `UniversalStage` eases `path` with `EASE.inOutSine` over `[startAt, arrive]` — match any co-moving prop (e.g. rolling cart) to the exact same `start`/`end` & `ease: 'inOutSine'` so they never collide!
 
 ## 4. First-Person Camera Staging (`beat.cam`)
 
