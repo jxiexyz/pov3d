@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "POV3D Story Brief (Agent 1 -> Agent 2 & Agent 3)",
+  "type": "object",
+  "required": [
+    "slug",
+    "language",
+    "title",
+    "targetDurationSec",
+    "genre",
+    "factCore",
+    "foreshadowingClue",
+    "setting",
+    "cast",
+    "beats"
+  ],
+  "properties": {
+    "slug": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "language": { "type": "string", "const": "en-US" },
+    "title": { "type": "string" },
+    "targetDurationSec": { "type": "number", "minimum": 15, "maximum": 90 },
+    "genre": { "type": "string" },
+    "factCore": {
+      "type": "object",
+      "required": ["topic", "verifiedFact", "whySurprising", "sources"],
+      "properties": {
+        "topic": { "type": "string" },
+        "verifiedFact": { "type": "string" },
+        "whySurprising": { "type": "string" },
+        "sources": { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+      }
+    },
+    "foreshadowingClue": {
+      "type": "object",
+      "required": ["plantAtSec", "visualDetail", "payoffAtSec", "payoffReveal"],
+      "properties": {
+        "plantAtSec": { "type": "number" },
+        "visualDetail": { "type": "string" },
+        "payoffAtSec": { "type": "number" },
+        "payoffReveal": { "type": "string" }
+      }
+    },
+    "setting": {
+      "type": "object",
+      "required": ["locationSummary", "recommendedEnvOrCustom", "timeOfDay", "weather", "keyLandmarks"],
+      "properties": {
+        "locationSummary": { "type": "string" },
+        "recommendedEnvOrCustom": { "type": "string" },
+        "timeOfDay": { "type": "string" },
+        "weather": { "type": ["string", "null"] },
+        "keyLandmarks": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "cast": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "role", "personality", "visualCue"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "role": { "type": "string" },
+          "personality": { "type": "string" },
+          "visualCue": { "type": "string" }
+        }
+      }
+    },
+    "beats": {
+      "type": "array",
+      "minItems": 4,
+      "items": {
+        "type": "object",
+        "required": ["id", "phase", "approxSec", "action", "spokenIntent", "visualFocus", "sfxCue"],
+        "properties": {
+          "id": { "type": "string" },
+          "phase": { "type": "string", "enum": ["hook", "setup", "escalation", "twist", "payoff", "cliffhanger"] },
+          "approxSec": { "type": "number" },
+          "action": { "type": "string" },
+          "spokenIntent": { "type": "string" },
+          "speaker": { "type": "string" },
+          "emotion": { "type": "string" },
+          "visualFocus": { "type": "string" },
+          "sfxCue": { "type": "string" }
+        }
+      }
+    },
+    "optionalChoiceEnding": {
+      "type": ["object", "null"],
+      "properties": {
+        "prompt": { "type": "string" },
+        "a": { "type": "string" },
+        "b": { "type": "string" }
+      }
+    }
+  }
+}

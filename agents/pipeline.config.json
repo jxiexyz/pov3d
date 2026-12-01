@@ -1,0 +1,102 @@
+{
+  "pipelineName": "pov3d-english-facts-studio",
+  "version": "1.0.0",
+  "language": "en-US",
+  "englishOnly": true,
+  "niche": "Rarely-known fascinating real-world facts told as first-person 3D POV stories",
+  "status": "TEMPLATE_NEEDS_SETUP",
+  "setupChecklistForOrchestrator": [
+    "Ask user which LLM model / provider to assign to Agent 1 (fact-story-researcher).",
+    "Ask user which LLM model / provider to assign to Agent 2 (vo-dialogue-director).",
+    "Ask user which LLM model / provider to assign to Agent 3 (pov3d-director-coder — recommend strongest reasoning/coding model).",
+    "Ask user which TTS / Voiceover engine, API key env var, and voice IDs Agent 2 should use (e.g. ElevenLabs, OpenAI TTS, Edge-TTS, Gemini TTS, or script-only).",
+    "Confirm Instabox sandbox name & API key env var for Agent 3 cloud rendering (default: rea-video:/data/home/pov3d).",
+    "Confirm default video duration target (e.g. 30s / 45s / 60s) and resolution (540x960 preview vs 720x1280 / 1080x1920 final)."
+  ],
+  "defaults": {
+    "targetDurationSec": 45,
+    "fps": 24,
+    "previewSize": "540x960",
+    "finalSize": "1080x1920",
+    "stylePreset": "ligne-claire-fisheye",
+    "renderTarget": {
+      "provider": "instabox",
+      "sandbox": "rea-video",
+      "remoteDir": "/data/home/pov3d",
+      "apiKeyEnv": "INSTABOX_API_KEY",
+      "allowLocalRender": false
+    }
+  },
+  "agents": {
+    "agent1_researcher": {
+      "id": "fact-story-researcher",
+      "promptFile": "agents/01-fact-story-researcher.md",
+      "llm": {
+        "provider": "",
+        "model": "",
+        "apiKeyEnv": ""
+      },
+      "tools": ["web_search", "read_url", "write_file"],
+      "reads": [],
+      "outputs": ["episodes/<slug>/01-story-brief.json"],
+      "outputSchema": "agents/schemas/01-story-brief.schema.json"
+    },
+    "agent2_vo_director": {
+      "id": "vo-dialogue-director",
+      "promptFile": "agents/02-vo-dialogue-director.md",
+      "llm": {
+        "provider": "",
+        "model": "",
+        "apiKeyEnv": ""
+      },
+      "tts": {
+        "provider": "",
+        "apiKeyEnv": "",
+        "cliOrEndpoint": "",
+        "voices": {
+          "alex": "",
+          "companion": "",
+          "stranger_or_expert": "",
+          "intercom_or_narrator": ""
+        }
+      },
+      "tools": ["read_file", "write_file", "run_command"],
+      "reads": ["episodes/<slug>/01-story-brief.json"],
+      "outputs": [
+        "episodes/<slug>/02-vo-package.json",
+        "episodes/<slug>/vo/schedule.json",
+        "episodes/<slug>/voice.mp3",
+        "episodes/<slug>/lipsync.js"
+      ],
+      "outputSchema": "agents/schemas/02-vo-package.schema.json"
+    },
+    "agent3_scene_coder": {
+      "id": "pov3d-director-coder",
+      "promptFile": "agents/03-pov3d-director-coder.md",
+      "llm": {
+        "provider": "",
+        "model": "",
+        "apiKeyEnv": ""
+      },
+      "tools": ["read_file", "write_file", "edit_file", "run_command", "view_image"],
+      "reads": [
+        "SKILL.md",
+        "references/01-episode-schema.md",
+        "references/02-scene-kit-4layer.md",
+        "references/03-environments-sky-weather.md",
+        "references/04-cast-pov-camera.md",
+        "references/05-instabox-render-workflow.md",
+        "references/06-authoring-custom-assets.md",
+        "episodes/<slug>/01-story-brief.json",
+        "episodes/<slug>/02-vo-package.json"
+      ],
+      "outputs": [
+        "episodes/<slug>/scene.js",
+        "episodes/<slug>/episode.js",
+        "episodes/<slug>/sfx/build_sfx.py",
+        "stills/contact-sheet.png",
+        "out/<slug>.mp4"
+      ]
+    }
+  }
+}

@@ -1,16 +1,19 @@
 import * as THREE from 'three';
-import { toonMat } from '../utils/toon-materials.js';
+import { outlinedMesh, toonMat } from '../utils/toon-materials.js';
 import { makeRng } from '../core/noise.js';
 import { TEX } from './textures.js';
 import { PROPS, box, plane, glowMat, mat, cyl, sphere } from './props.js';
 import { BACKDROPS } from './backdrop.js';
+import { DETAIL } from './detail-kit.js';
+import { composeDetailedScene, SCENE_KIT_BLUEPRINTS } from './scene-kit-template.js';
 
 /**
- * LIGNE CLAIRE ENVIRONMENT PRESETS — 19 fully dressed 3D graphic comic sets.
+ * LIGNE CLAIRE ENVIRONMENT PRESETS — 21 studio-grade 3D graphic comic sets.
  *
  * Architectural surfaces use clean 2-step gouache cel materials (`steps: 2`) and
  * shared per-wall `inkGroup` IDs so windows/doors never cause internal wall seams,
- * while room corners, paths, baseboards, and props get razor-sharp India-ink outlines.
+ * while room corners, paths, baseboards, terrain reliefs, and props get razor-sharp
+ * India-ink outlines + grounding contact shadows.
  */
 
 let _envSeq = 1;
@@ -207,11 +210,15 @@ export const ENVIRONMENTS = {
     b.add(PROPS.bookshelf({ w: 0.9, h: 1.6 }), 1.95, 0, -0.4, -Math.PI / 2);
     b.add(PROPS.rug({ w: 1.8, d: 1.3, color: 0xc084fc }), 0, 0, -1.6);
     b.add(PROPS.wallPoster({ title: 'DREAM', bg: 0x2563eb }), -0.6, 1.7, -3.72);
-    b.add(PROPS.wallPoster({ title: 'GG', bg: 0xe11d48, fg: 0xffffff, w: 0.42, h: 0.6 }), -2.12, 1.65, -1.6, Math.PI / 2);
+    b.add(DETAIL.framedArtwork({ w: 0.72, h: 0.54, seed: 3 }), -2.12, 1.65, -1.6, Math.PI / 2);
+    b.add(DETAIL.wallShelf({ w: 1.05, seed: 4 }), -0.55, 2.08, -3.68);
+    b.add(DETAIL.acSplitUnit(), 1.98, 2.28, -0.6, -Math.PI / 2);
+    b.add(DETAIL.tableClutter({ mugColor: 0xfef08a, bookColor: 0x2563eb, steam: false, seed: 2 }), 1.48, 0.765, -2.55, -Math.PI / 2);
+    b.group.add(DETAIL.roomMoldings({ w: 4.4, d: 4.8, h: 2.7, z: -1.4, trimColor: 0xf8fafc, beamColor: 0x7c5338, beams: true }));
     b.add(PROPS.plant({ size: 0.8 }), 0.0, 0, -3.4);
     b.add(PROPS.wallClock(), 1.6, 2.1, -3.72);
     b.add(PROPS.ceilingPanel({ w: 0.6, d: 0.6, intensity: night ? 0.65 : 0.9, color: 0xfff4e0 }), 0, 2.68, -1.4);
-    b.backdrop('skyline', { radius: 70, count: 55, litRatio: night ? 0.45 : 0.08, haze: 0.25 });
+    b.backdrop('skyline', { radius: 70, count: 58, litRatio: night ? 0.48 : 0.08, haze: 0.25 });
     b.backdrop('hills', { radius: 110, color: 0x5c7c64, arc: [-60, 60] });
     b.anchors = { bed: [-1.55, 0.55, -2.4], desk: [1.3, 0, -2.3], window: [0.7, 1.5, -3.7], door: [-1.3, 0, 1.0] };
     return b.finish({
@@ -396,21 +403,49 @@ export const ENVIRONMENTS = {
         { side: 'n', at: 2.4, w: 1.1, h: 2.3, kind: 'door', glass: true, color: 0x1f2937 },
       ],
     });
+    b.group.add(DETAIL.roomMoldings({ w: 8, d: 7, h: 3.0, z: -2.5, trimColor: 0x3b2c25, beamColor: 0x453126, beams: true }));
     b.add(PROPS.counter({ w: 3.2, color: 0x7c4d2b }), 2.3, 0, -0.4, 0);
+    // Espresso machine & pastry dome on café counter
+    const espresso = box(0.62, 0.42, 0.42, 0xcbd5e1, { ol: 0.008, y: 1.24, inkGroup: 'cafe_esp' });
+    b.add(espresso, 1.75, 0, -0.35);
+    b.add(DETAIL.tableClutter({ mugColor: 0xf8fafc, bookColor: 0xd97706, steam: true, seed: 9 }), 2.85, 1.045, -0.35);
     const menu = plane(2.2, 0.9, toonMat(0xffffff, { map: TEX.chalkboard('MENU  Latte 3.5'), steps: 1 }));
     b.add(menu, 2.3, 2.0, 0.92, Math.PI);
+    b.add(DETAIL.framedArtwork({ w: 1.05, h: 0.72, skyA: 0x4f74b8, skyB: 0xffc994, mtn: 0x6b5c85, seed: 6 }), -3.88, 1.75, -3.2, Math.PI / 2);
+    b.add(DETAIL.wallShelf({ w: 1.4, color: 0x6b4423, seed: 7 }), -3.82, 2.15, -1.3, Math.PI / 2);
+    b.add(DETAIL.acSplitUnit(), 3.82, 2.48, -3.8, -Math.PI / 2);
+    let tblIdx = 0;
     for (const [x, z] of [[-2.4, -4.4], [-0.4, -4.4], [-2.4, -2.4], [-0.4, -2.4]]) {
       b.add(PROPS.roundTable({ color: 0xf8f2e8, r: 0.38 }), x, 0, z);
+      b.add(DETAIL.tableClutter({ mugColor: tblIdx % 2 === 0 ? 0xfef3c7 : 0xbae6fd, bookColor: [0x2563eb, 0xdc2626, 0x16a34a, 0x9333ea][tblIdx], steam: tblIdx < 2, seed: tblIdx + 3 }), x, 0.765, z, tblIdx * 1.1);
       b.add(PROPS.chair({ seat: 0xb45309 }), x - 0.55, 0, z, Math.PI / 2);
       b.add(PROPS.chair({ seat: 0xb45309 }), x + 0.55, 0, z, -Math.PI / 2);
-      b.add(PROPS.pendantLight({ cord: 1.0, intensity: x < -1 && z < -3 ? 0.9 : 0.0 }), x, 3.0, z);
+      b.add(PROPS.pendantLight({ cord: 1.0, intensity: x < -1 && z < -3 ? 0.95 : 0.0 }), x, 3.0, z);
+      tblIdx++;
     }
     b.add(PROPS.plant({ size: 1.1 }), -3.6, 0, -5.6);
     b.add(PROPS.plant({ size: 0.9 }), 3.6, 0, -5.6);
-    b.floor(40, 20, TEX.asphalt(0x474d59, [1, 1]), { z: -16, y: -0.02, tile: 3 });
-    for (let i = 0; i < 5; i++) b.add(PROPS.building({ w: 6, h: 10 + (i % 3) * 4, d: 5, color: [0xa67c68, 0x76869e, 0xa89b84][i % 3], seed: i + 3, litRatio: 0.3 }), -12 + i * 6.2, 0, -16, 0);
-    b.add(PROPS.streetLamp({ intensity: 1.2 }), -4, 0, -9);
-    b.backdrop('skyline', { radius: 90, arc: [-70, 70] });
+    // Detailed street view outside café window (detailed storefront buildings + utility poles + sagging power lines!)
+    b.floor(46, 22, TEX.wetAsphalt(0x3f4552, [1, 1]), { z: -16, y: -0.02, tile: 3.5 });
+    const awningCols = [0xdc2626, 0x2563eb, 0x16a34a, 0xd97706, 0x7c3aed];
+    for (let i = 0; i < 5; i++) {
+      b.add(
+        DETAIL.detailedBuilding({
+          w: 6.0, h: 10 + (i % 3) * 4, d: 5.2,
+          color: [0xa67c68, 0x76869e, 0xa89b84][i % 3],
+          accent: awningCols[i % awningCols.length],
+          seed: i + 3,
+          litRatio: 0.35,
+        }),
+        -12.5 + i * 6.3, 0, -16.5, 0
+      );
+    }
+    const p1 = DETAIL.utilityPole({ h: 6.8, lamp: true, intensity: 1.2 });
+    const p2 = DETAIL.utilityPole({ h: 6.8, lamp: false, transformer: true });
+    b.add(p1, -6.2, 0, -9.2, 0);
+    b.add(p2, 5.8, 0, -9.2, 0);
+    b.group.add(DETAIL.powerLineSpan(p1, p2, { sag: 0.65 }));
+    b.backdrop('skyline', { radius: 92, arc: [-70, 70] });
     b.anchors = { counter: [2.3, 0, -0.9], table: [-0.4, 0, -2.4] };
     return b.finish({
       interior: true,
@@ -449,47 +484,98 @@ export const ENVIRONMENTS = {
 
   city_street(b, o) {
     const night = isNightSky(b.ctx.sky);
-    b.floor(10, 120, TEX.asphalt(0x434956, [1, 1]), { z: -40, tile: 3, inkGroup: 'street_road' });
+    b.floor(10, 120, TEX.wetAsphalt(0x3a404e, [1, 1]), { z: -40, tile: 3.6, inkGroup: 'street_road' });
     b.floor(6, 120, TEX.pavers(0xc7bfb2, [1, 1]), { x: -8, z: -40, y: 0.1, tile: 1.2, inkGroup: 'street_walk_l' });
     b.floor(6, 120, TEX.pavers(0xc7bfb2, [1, 1]), { x: 8, z: -40, y: 0.1, tile: 1.2, inkGroup: 'street_walk_r' });
     for (const sx of [-1, 1]) {
-      const curb = box(0.22, 0.12, 120, 0x94a3b8, { ol: 0, cast: false, inkGroup: `street_curb_${sx}` });
+      const curb = box(0.24, 0.13, 120, 0x94a3b8, { ol: 0.008, cast: false, inkGroup: `street_curb_${sx}` });
       b.add(curb, sx * 5, 0, -40);
     }
     for (let z = 5; z > -90; z -= 4) b.add(box(0.16, 0.012, 1.8, 0xf8fafc, { ol: 0, cast: false, inkGroup: `lane_${z}` }), 0, 0.006, z);
     for (let i = -5; i <= 5; i++) b.add(box(0.5, 0.012, 2.6, 0xf8fafc, { ol: 0, cast: false, inkGroup: `cw_${i}` }), i * 0.78, 0.007, -14);
+
+    // Detailed multi-story storefront buildings with awnings, balconies, AC compressors & drainpipes
     const palette = [0x9e7d6c, 0x6c788e, 0xa8866c, 0x5c687d, 0xb09686, 0x766d8f];
+    const awnings = [0xdc2626, 0x2563eb, 0xd97706, 0x16a34a, 0x7c3aed, 0x0d9488];
     let seed = 1;
     for (const sx of [-1, 1]) {
       let z = 8;
-      while (z > -90) {
-        const w = 6 + ((seed * 7) % 4);
-        const h = 9 + ((seed * 13) % 15);
-        const bld = PROPS.building({ w, h, d: 7, color: palette[seed % palette.length], seed: seed * 3, litRatio: night ? 0.45 : 0.12 });
+      while (z > -88) {
+        const w = 6.2 + ((seed * 7) % 4);
+        const h = 10 + ((seed * 13) % 14);
+        const bld = DETAIL.detailedBuilding({
+          w, h, d: 7.2,
+          color: palette[seed % palette.length],
+          accent: awnings[seed % awnings.length],
+          seed: seed * 3,
+          litRatio: night ? 0.48 : 0.14,
+          storefront: true,
+          balconies: z > -55,
+          rooftopProps: z > -65,
+        });
         b.add(bld, sx * 14.5, 0, z - w / 2, sx > 0 ? -Math.PI / 2 : Math.PI / 2);
-        z -= w + 0.35;
+        z -= w + 0.45;
         seed++;
       }
     }
-    for (let z = 2; z > -70; z -= 12) {
-      b.add(PROPS.streetLamp({ intensity: night ? 2.2 : 0, light: 0xffe08a }), -5.6, 0, z, 0);
-      b.add(PROPS.streetLamp({ intensity: night ? 2.2 : 0, light: 0xffe08a }), 5.6, 0, z - 6, Math.PI);
+
+    // Iconic utility poles + real 3D sagging catenary overhead power lines lining both sidewalks!
+    const leftPoles = [];
+    const rightPoles = [];
+    for (let z = 2; z > -68; z -= 14) {
+      const pL = DETAIL.utilityPole({ h: 7.4, lamp: true, intensity: night ? 2.1 : 0, lightColor: 0xffe08a, transformer: Math.abs(z) % 28 === 2 });
+      b.add(pL, -5.55, 0.1, z, 0);
+      leftPoles.push(pL);
+
+      const pR = DETAIL.utilityPole({ h: 7.4, lamp: true, intensity: night ? 2.1 : 0, lightColor: 0xffe08a, transformer: Math.abs(z) % 28 !== 2 });
+      b.add(pR, 5.55, 0.1, z - 7, Math.PI);
+      rightPoles.push(pR);
     }
-    const neons = [['RAMEN', 0xf43f5e], ['24H', 0x38bdf8], ['CAFE', 0xfacc15], ['BOOKS', 0xa855f7]];
+    for (let i = 0; i < leftPoles.length - 1; i++) {
+      b.group.add(DETAIL.powerLineSpan(leftPoles[i], leftPoles[i + 1], { sag: 0.72 }));
+      b.group.add(DETAIL.powerLineSpan(rightPoles[i], rightPoles[i + 1], { sag: 0.72 }));
+    }
+    // Cross-street overhead power line spans for dramatic vertical fisheye composition!
+    if (leftPoles[0] && rightPoles[0]) b.group.add(DETAIL.powerLineSpan(leftPoles[0], rightPoles[0], { sag: 0.55 }));
+    if (leftPoles[1] && rightPoles[1]) b.group.add(DETAIL.powerLineSpan(leftPoles[1], rightPoles[1], { sag: 0.55 }));
+
+    // Glowing projecting neon signboards with steel wall brackets
+    const neons = [['RAMEN', 0xf43f5e], ['24H', 0x38bdf8], ['CAFE', 0xfacc15], ['BOOKS', 0xa855f7], ['BAR', 0x34d399]];
     neons.forEach(([txt, col], i) => {
+      const ng = new THREE.Group();
+      const frame = box(1.9, 0.74, 0.12, 0x181722, { ol: 0.01, y: 0, inkGroup: `neon_f_${i}` });
+      ng.add(frame);
       const sm = new THREE.MeshBasicMaterial({ map: TEX.sign(txt, 0x181722, col, 256, 96), toneMapped: false });
-      const s = plane(1.8, 0.66, sm, { inkGroup: `neon_${i}` });
+      const s1 = plane(1.8, 0.66, sm, { noInk: true }); s1.position.z = 0.065; ng.add(s1);
+      const s2 = plane(1.8, 0.66, sm, { noInk: true }); s2.position.z = -0.065; s2.rotation.y = Math.PI; ng.add(s2);
       const sx = i % 2 ? 1 : -1;
-      b.add(s, sx * 10.9, 3.2 + (i % 2) * 0.8, -6 - i * 9, sx > 0 ? -Math.PI / 2 : Math.PI / 2);
+      b.add(ng, sx * 9.8, 3.6 + (i % 2) * 0.9, -5.5 - i * 8.5, sx > 0 ? Math.PI : 0);
     });
+
+    // Street-level storytelling details: puddles, manholes, bollards, hydrant, road sign, detailed vending machine
+    for (const [px, pz, rx, rz] of [[-1.6, -4.5, 1.35, 0.85], [2.2, -10.8, 1.5, 0.9], [-2.1, -18.5, 1.4, 0.95], [0.6, -24, 1.2, 0.75]]) {
+      b.add(DETAIL.STREET_PROPS.puddle({ rx, rz, color: night ? 0x4b638a : 0x7ba1c7, opacity: 0.44 }), px, 0, pz);
+    }
+    b.add(DETAIL.STREET_PROPS.manhole(), -1.2, 0, -7.5);
+    b.add(DETAIL.STREET_PROPS.manhole(), 1.5, 0, -19.2);
+    b.add(DETAIL.STREET_PROPS.fireHydrant(), -5.35, 0.1, -4.8);
+    b.add(DETAIL.STREET_PROPS.roadSign({ label: 'SLOW', bg: 0xf59e0b, fg: 0x181722 }), 5.45, 0.1, -9.8, -0.15);
+    for (const bz of [-11.5, -12.6, -15.4, -16.5]) {
+      b.add(DETAIL.STREET_PROPS.bollard(), -5.3, 0.1, bz);
+      b.add(DETAIL.STREET_PROPS.bollard(), 5.3, 0.1, bz);
+    }
+
     b.add(PROPS.car({ color: 0xef4444 }), -3.2, 0, -9, 0);
     b.add(PROPS.car({ color: 0x3b82f6 }), 3.2, 0, -22, Math.PI);
     b.add(PROPS.car({ color: 0xfef08a }), -3.2, 0, -30, 0);
     b.add(PROPS.trashCan(), 6.0, 0.1, -4);
     b.add(PROPS.bench(), -7.4, 0.1, -12, Math.PI / 2);
     b.add(PROPS.trafficCone(), 4.2, 0, -6.5);
-    b.add(PROPS.vendingMachine(), 10.4, 0.1, -16, -Math.PI / 2);
-    b.backdrop('skyline', { radius: 110, count: 78, minH: 20, maxH: 66, litRatio: night ? 0.5 : 0.1, haze: 0.28 });
+    b.add(DETAIL.detailedVendingMachine({ color: 0xdc2626 }), 10.2, 0.1, -15.5, -Math.PI / 2);
+    b.add(DETAIL.detailedVendingMachine({ color: 0x2563eb }), -10.2, 0.1, -7.2, Math.PI / 2);
+
+    b.backdrop('skyline', { radius: 108, count: 84, minH: 22, maxH: 68, litRatio: night ? 0.55 : 0.12, haze: 0.26 });
+    b.backdrop('mistBank', { radius: 52, layers: 1, height: 6.5, y: 1.5, opacity: 0.28, color: night ? 0x5c6894 : 0xcbd5e1 });
     b.anchors = { crosswalk: [0, 0, -14], sidewalkL: [-7.5, 0.1, -6], sidewalkR: [7.5, 0.1, -6] };
     return b.finish({
       interior: false,
@@ -544,72 +630,105 @@ export const ENVIRONMENTS = {
    */
   forest(b, o) {
     const twilight = /twilight|dusk|sunset|night/.test(b.ctx.sky || '');
-    b.ground(150, TEX.grass(o.grass ?? 0x6f944e, [1, 1]), { tile: 3.2, inkGroup: 'forest_grass' });
-    b.floor(2.35, 84, TEX.sand(o.pathColor ?? 0xc98a63, [1, 1]), { z: -30, y: 0.012, tile: 2.2, inkGroup: 'forest_path' });
-
-    // Tall foreground framing trees on left & right — curve dramatically into the top corners under convex fisheye!
-    if (o.frameTrees !== false) {
-      b.add(PROPS.tree({ kind: 'framing', leaf: 0x7ca14a, trunk: 0xc87d4b, size: 1.38, seed: 101 }), -2.42, 0, -1.35, 0.28);
-      b.add(PROPS.tree({ kind: 'framing', leaf: 0x7ca14a, trunk: 0xc87d4b, size: 1.38, seed: 102 }), 2.42, 0, -1.35, -0.28);
-    }
-
-    // Hero mid-ground pine & round trees flanking the clearing
-    b.add(PROPS.tree({ kind: 'pine', leaf: 0x457548, trunk: 0x9e5e3b, size: 1.42, seed: 11 }), 3.45, 0, -6.9, 0.2);
-    b.add(PROPS.tree({ kind: 'pine', leaf: 0x3b6940, trunk: 0x9e5e3b, size: 1.18, seed: 12 }), -3.75, 0, -6.4, -0.3);
-    b.add(PROPS.tree({ kind: 'round', leaf: 0x86a852, trunk: 0xb86e44, size: 1.12, seed: 13 }), 5.1, 0, -8.5, 0.5);
-    b.add(PROPS.tree({ kind: 'pine', leaf: 0x457548, trunk: 0x9e5e3b, size: 1.15, seed: 14 }), 6.3, 0, -9.8, 0.1);
-
-    // Soft pink comic blossom trees/bushes along the distant clearing edge (just like the reference!)
-    const blossomSpots = [[-2.4, -14.8, 0.85], [-4.6, -15.6, 0.78], [2.1, -14.6, 0.82], [4.3, -15.8, 0.75]];
-    blossomSpots.forEach(([bx, bz, bs], idx) => {
-      b.add(PROPS.tree({ kind: 'sakura', leaf: 0xf29ab8, trunk: 0x8f5638, size: bs, seed: 40 + idx }), bx, 0, bz, idx);
+    const pathPts = [[0, 6], [-0.25, -2.5], [0.45, -10.5], [-0.65, -20.5], [0.3, -34], [-0.4, -52]];
+    const pathCurve = new THREE.CatmullRomCurve3(pathPts.map((p) => new THREE.Vector3(p[0], 0, p[1])));
+    const pathCenterX = (z) => {
+      const t = Math.max(0, Math.min(1, (z - 6) / -58));
+      return pathCurve.getPointAt(t).x;
+    };
+    const heightAt = DETAIL.makeTrailTerrainHeight({
+      pathCenterX,
+      flatHalfWidth: 2.35,
+      bankRise: 1.55,
+      bankSpan: 6.8,
+      noiseAmp: 0.48,
+      seed: o.seed ?? 11,
+      clearings: [{ x: 1.95, z: -4.25, r: 2.8 }],
     });
 
-    // Deterministic forest trees populating the wider woodland
+    // Sculpted woodland terrain + winding stone-bordered path
+    b.group.add(DETAIL.sculptedTerrain({
+      width: 150, depth: 150, segX: 72, segZ: 72, tile: 3.2,
+      material: toonMat(0xffffff, { map: TEX.forestFloor(o.grass ?? 0x628c49, 0x76a354, [1, 1]), steps: 2 }),
+      heightFn: heightAt, centerZ: -24, inkGroup: 'forest_grass',
+    }));
+    b.group.add(DETAIL.windingPath({
+      points: pathPts, width: 2.4, segments: 96,
+      material: toonMat(0xffffff, { map: TEX.cobblePath(o.pathColor ?? 0xc4875f, 0x9b8b8e, [1, 1]), steps: 2 }),
+      heightFn: heightAt, borderStones: true, stoneColor: 0x9c8290, mossColor: 0x67944b, seed: 13, inkGroup: 'forest_path',
+    }));
+    const onGround = (obj, x, z, ry = 0) => b.add(obj, x, heightAt(x, z), z, ry);
+
+    // Tall foreground framing trees curving dramatically into the upper fisheye corners
+    if (o.frameTrees !== false) {
+      onGround(DETAIL.detailedTree({ framing: true, leaf: 0x7ca14a, trunk: 0xc87d4b, size: 1.38, seed: 101 }), -2.52, -1.35, 0.28);
+      onGround(DETAIL.detailedTree({ framing: true, leaf: 0x7ca14a, trunk: 0xc87d4b, size: 1.38, seed: 102 }), 2.52, -1.35, -0.28);
+    }
+
+    // Hero mid-ground detailed pines & broadleaf trees flanking the clearing
+    onGround(DETAIL.detailedPine({ leaf: 0x457548, trunk: 0x9e5e3b, size: 1.42, seed: 11 }), 3.65, -6.9, 0.2);
+    onGround(DETAIL.detailedPine({ leaf: 0x3b6940, trunk: 0x9e5e3b, size: 1.22, seed: 12 }), -3.85, -6.4, -0.3);
+    onGround(DETAIL.detailedTree({ leaf: 0x86a852, trunk: 0xb86e44, size: 1.15, seed: 13 }), 5.2, -8.5, 0.5);
+    onGround(DETAIL.detailedPine({ leaf: 0x457548, trunk: 0x9e5e3b, size: 1.18, seed: 14 }), 6.4, -9.8, 0.1);
+
+    // Soft pink comic blossom trees along the distant clearing edge
+    const blossomSpots = [[-2.6, -14.8, 0.92], [-4.8, -15.6, 0.84], [2.4, -14.6, 0.88], [4.5, -15.8, 0.80]];
+    blossomSpots.forEach(([bx, bz, bs], idx) => {
+      onGround(DETAIL.detailedTree({ leaf: 0xf29ab8, trunk: 0x8f5638, size: bs, seed: 40 + idx }), bx, bz, idx);
+    });
+
+    // Deterministic rich woodland canopy
     const rng = makeRng(o.seed ?? 11);
-    for (let i = 0; i < 64; i++) {
+    for (let i = 0; i < 60; i++) {
       const side = i % 2 === 0 ? -1 : 1;
-      const x = side * (3.8 + rng() * 22);
-      const z = 4 - rng() * 56;
-      if (Math.hypot(x - 2.35, z + 4.7) < 2.6) continue;
+      const z = 4 - rng() * 54;
+      const x = pathCenterX(z) + side * (3.9 + rng() * 21);
+      if (Math.hypot(x - 2.35, z + 4.7) < 2.8) continue;
       if (Math.abs(z + 0.45) < 2.2 && Math.abs(x) < 4.5) continue;
-      const kind = o.treeKind ?? (rng() < 0.64 ? 'pine' : 'round');
-      const leaf = kind === 'pine'
+      const isPine = (o.treeKind ?? (rng() < 0.64 ? 'pine' : 'round')) === 'pine';
+      const leaf = isPine
         ? [0x457548, 0x3b6940, 0x528250][i % 3]
         : [0x6f994a, 0x7da652, 0x5d8a47][i % 3];
-      b.add(PROPS.tree({ kind, leaf, trunk: 0xa8643e, size: 0.92 + rng() * 0.62, seed: i + 20 }), x, 0, z, rng() * 6);
+      const sz = 0.92 + rng() * 0.62;
+      onGround(
+        isPine ? DETAIL.detailedPine({ leaf, trunk: 0xa8643e, size: sz, seed: i + 20 }) : DETAIL.detailedTree({ leaf, trunk: 0xa8643e, size: sz, seed: i + 20 }),
+        x, z, rng() * 6
+      );
     }
 
-    // Smooth comic mauve-slate boulders + 3D comic grass tufts around bases & path borders
+    // Faceted crag boulder clusters, arched woodland ferns & fallen mossy logs
     const rocks = [
-      [-2.15, -2.75, 1.05, 1],
-      [2.05, -2.55, 0.72, 2],
-      [2.15, -6.45, 0.62, 3],
-      [-2.85, -9.2, 0.85, 4],
-      [0.48, 0.65, 0.32, 5],
+      [-2.15, -2.75, 1.05, 1], [2.15, -2.55, 0.78, 2], [2.25, -6.45, 0.70, 3], [-2.85, -9.2, 0.92, 4], [3.2, -11.5, 0.85, 5],
     ];
     for (const [rx, rz, rs, rseed] of rocks) {
-      b.add(PROPS.rock({ color: 0x9c8290, size: rs, seed: rseed }), rx, 0, rz);
-      b.add(PROPS.grassTuft({ color: 0x7cb058, size: 0.95 }), rx + (rx < 0 ? 0.32 : -0.28), 0, rz + 0.26);
+      onGround(DETAIL.cragRockCluster({ color: 0x9c8290, moss: 0x62944c, size: rs, seed: rseed }), rx, rz, rseed);
+      onGround(DETAIL.fernCluster({ color: 0x5b9448, size: 0.95, seed: rseed + 10 }), rx + (rx < 0 ? 0.45 : -0.45), rz + 0.35, rseed);
     }
-    const tufts = [
-      [-1.45, 0.5, 1.2], [1.45, 0.4, 1.25], [-1.55, -1.2, 1.0], [1.58, -1.4, 1.05],
-      [-1.65, -4.4, 0.95], [1.55, -3.7, 0.9], [-1.55, -7.2, 0.9], [2.95, -3.4, 1.0],
-    ];
-    tufts.forEach(([tx, tz, ts], idx) => {
-      b.add(PROPS.grassTuft({ color: 0x7ab058, size: ts }), tx, 0, tz, (idx % 3 - 1) * 0.25);
-    });
+    for (let i = 0; i < 20; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const fz = 1.5 - i * 1.15;
+      const fx = pathCenterX(fz) + side * (1.55 + rng() * 2.2);
+      if (Math.hypot(fx - 1.95, fz + 4.25) < 1.6) continue;
+      onGround(DETAIL.fernCluster({ color: i % 2 === 0 ? 0x5f964a : 0x4f8545, size: 0.72 + rng() * 0.45, seed: i + 70 }), fx, fz, rng() * 6);
+    }
+    onGround(DETAIL.fallenLog({ bark: 0x8f5638, moss: 0x5d944a, seed: 7 }), -3.15, -5.8, 0.42);
 
-    if (o.campfire !== false) b.add(PROPS.campfire({ intensity: 1.9 }), 1.95, 0, -4.25);
+    if (o.campfire !== false) onGround(PROPS.campfire({ intensity: 1.9 }), 1.95, -4.25);
+
+    const m1 = DETAIL.mistRibbon({ width: 15, height: 2.5, color: twilight ? 0xb5a6cf : 0xe2eef8, opacity: 0.32, seed: 3 });
+    m1.position.set(0, 1.25, -13.5);
+    b.group.add(m1);
+    b.animators.push(m1.userData.update);
 
     b.backdrop('treeline', { radius: 44, count: 130, color: twilight ? 0x4c6b58 : 0x3d6e4a, kind: 'pine' });
     b.backdrop('mountains', {
       radius: 118,
       layers: 3,
-      height: 28,
+      height: 30,
       color: twilight ? 0x7e6594 : 0x5c7396,
       snow: Boolean(o.snow),
     });
+    b.backdrop('mistBank', { radius: 36, layers: 2, opacity: twilight ? 0.36 : 0.24 });
 
     b.anchors = { campfire: [2.35, 0, -4.7], path: [0, 0, -12] };
     return b.finish({
@@ -617,6 +736,338 @@ export const ENVIRONMENTS = {
       defaults: { sky: 'day_clear', weather: null, fog: [42, 155] },
       cam: { pos: [0, 1.58, 1.35], look: [0, 1.22, -4.2] },
       shadow: { center: [0, 0, -4], size: 16 },
+    });
+  },
+
+  /**
+   * Haunted Indonesian Mountain Trail ("Gunung Angker") — Detailed Ligne Claire Studio nocturne set (v2):
+   *  - Sculpted mossy mountain valley embankments framing a curving stone-bordered hiking trail
+   *  - Multi-tier organic drooping mountain pines, crooked hanging-moss framing trees, crag boulder clusters,
+   *    arched ferns, mossy fallen logs & subtle glowing forest mushrooms
+   *  - Weathered wooden "POS 3 — ANGKER" signpost, abandoned burnt-orange tent & dying campfire
+   *  - Carved mossy volcanic-stone split gate (Gapura Candi Bentar) + flickering red offering lanterns
+   *  - Layered drifting valley mist ribbons, diagonal moonlight shafts, serrated pine horizon,
+   *    2-tone sculpted alpine mountain peaks, and distant hilltop beacon
+   */
+  haunted_mountain(b, o) {
+    // Keep foreground/midground trail (z=4 to z=-11) gently organic while aligning cleanly with Gapura at (0, -9.8),
+    // then curve dramatically into the misty highland beyond the gate!
+    const pathPts = [
+      [0, 5.5], [0.05, -0.5], [-0.12, -5.0], [0.0, -9.8], [0.42, -15.5], [-0.55, -23.0], [0.55, -34.0], [-0.2, -48.0],
+    ];
+    const pathCurve = new THREE.CatmullRomCurve3(pathPts.map((p) => new THREE.Vector3(p[0], 0, p[1])));
+    const pathCenterX = (z) => {
+      const t = Math.max(0, Math.min(1, (z - 5.5) / -53.5));
+      return pathCurve.getPointAt(t).x;
+    };
+    const heightAt = DETAIL.makeTrailTerrainHeight({
+      pathCenterX,
+      flatHalfWidth: 2.35,
+      bankRise: 1.95,
+      bankSpan: 6.4,
+      noiseAmp: 0.62,
+      seed: o.seed ?? 37,
+      clearings: [
+        { x: -2.25, z: -5.0, r: 3.1 },  // Tent + campfire clearing
+        { x: 1.35, z: -2.75, r: 1.8 },  // Signpost clearing
+        { x: 0.0, z: -9.8, r: 3.6 },    // Gapura threshold clearing
+      ],
+    });
+
+    // Sculpted mossy mountain earth + curving stepping-stone dirt trail
+    b.group.add(DETAIL.sculptedTerrain({
+      width: 160, depth: 160, segX: 76, segZ: 76, tile: 3.2,
+      material: toonMat(0xffffff, { map: TEX.forestFloor(o.grass ?? 0x344e3d, 0x45694e, [1, 1]), steps: 2 }),
+      heightFn: heightAt, centerZ: -26, inkGroup: 'hm_grass',
+    }));
+    b.group.add(DETAIL.windingPath({
+      points: pathPts, width: 2.48, segments: 104,
+      material: toonMat(0xffffff, { map: TEX.cobblePath(o.pathColor ?? 0x826857, 0x626b7c, [1, 1]), steps: 2 }),
+      heightFn: heightAt, borderStones: true, stoneColor: 0x566073, mossColor: 0x385b45, seed: 37, inkGroup: 'hm_path',
+    }));
+
+    const onGround = (obj, x, z, ry = 0, yOff = 0) => b.add(obj, x, heightAt(x, z) + yOff, z, ry);
+
+    // Foreground framing mountain trees with hanging moss curving into upper fisheye corners
+    if (o.frameTrees !== false) {
+      onGround(DETAIL.detailedTree({ framing: true, leaf: 0x335743, trunk: 0x664332, size: 1.44, seed: 201, hangingMoss: true }), -2.78, -1.05, 0.28);
+      onGround(DETAIL.detailedTree({ framing: true, leaf: 0x335743, trunk: 0x664332, size: 1.44, seed: 202, hangingMoss: true }), 2.78, -1.05, -0.28);
+    }
+
+    // Hero mid-ground 5-tier scalloped drooping pines framing the tent clearing and Gapura
+    onGround(DETAIL.detailedPine({ leaf: 0x2c4f41, trunk: 0x634131, size: 1.55, seed: 211 }), 3.65, -6.5, 0.25);
+    onGround(DETAIL.detailedPine({ leaf: 0x25453a, trunk: 0x634131, size: 1.48, seed: 212 }), -4.35, -6.8, -0.35);
+    onGround(DETAIL.detailedPine({ leaf: 0x315948, trunk: 0x5c3c2e, size: 1.65, seed: 213 }), -3.85, -11.4, 0.4);
+    onGround(DETAIL.detailedPine({ leaf: 0x294b3e, trunk: 0x5c3c2e, size: 1.60, seed: 214 }), 3.95, -11.6, -0.2);
+    onGround(DETAIL.detailedPine({ leaf: 0x233f36, trunk: 0x543629, size: 1.52, seed: 215 }), -3.15, -16.0, 0.1);
+    onGround(DETAIL.detailedPine({ leaf: 0x233f36, trunk: 0x543629, size: 1.55, seed: 216 }), 3.35, -16.4, -0.4);
+
+    // Dense organic mountain forest populating the rising embankments
+    const rng = makeRng(o.seed ?? 37);
+    for (let i = 0; i < 68; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const z = 5 - rng() * 56;
+      const x = pathCenterX(z) + side * (4.0 + rng() * 22);
+      if (Math.hypot(x + 2.55, z + 5.2) < 3.0) continue;
+      if (Math.hypot(x - 1.7, z + 2.5) < 2.4) continue;
+      if (Math.abs(z + 9.8) < 2.6 && Math.abs(x) < 4.9) continue;
+      if (Math.abs(z) < 2.4 && Math.abs(x) < 4.3) continue;
+      const leaf = [0x2a4d3f, 0x224136, 0x325947, 0x26463c][i % 4];
+      const sz = 1.0 + rng() * 0.72;
+      onGround(
+        i % 5 === 0
+          ? DETAIL.detailedTree({ leaf, trunk: 0x5e3e2f, size: sz * 0.92, seed: i + 300, hangingMoss: true })
+          : DETAIL.detailedPine({ leaf, trunk: 0x5e3e2f, size: sz, seed: i + 300 }),
+        x, z, rng() * 6
+      );
+    }
+
+    // ── LANDMARK 1: Weathered Wooden "POS 3 — ANGKER" Trail Signpost ──
+    {
+      const sg = new THREE.Group();
+      const post = box(0.11, 2.05, 0.11, 0x5c3e2b, { inkGroup: 'hm_sign_post' });
+      sg.add(post);
+      const cap = box(0.15, 0.06, 0.15, 0x452d1e, { y: 2.06, inkGroup: 'hm_sign_cap' });
+      sg.add(cap);
+      const board1 = box(0.96, 0.30, 0.05, 0x4a3222, { y: 1.72, inkGroup: 'hm_sign_b1' });
+      board1.rotation.z = 0.04;
+      sg.add(board1);
+      const tex1 = TEX.sign('POS 3 • ANGKER', 0x3b2a1e, 0xfef08a, 320, 96);
+      const face1 = plane(0.92, 0.27, new THREE.MeshBasicMaterial({ map: tex1 }), { noInk: true });
+      face1.position.set(0, 1.72, 0.028);
+      face1.rotation.z = 0.04;
+      sg.add(face1);
+
+      const board2 = box(0.84, 0.24, 0.05, 0x7f1d1d, { y: 1.36, inkGroup: 'hm_sign_b2' });
+      board2.rotation.z = -0.05;
+      sg.add(board2);
+      const tex2 = TEX.sign('DILARANG NAIK!', 0x991b1b, 0xfef2f2, 280, 80);
+      const face2 = plane(0.80, 0.21, new THREE.MeshBasicMaterial({ map: tex2 }), { noInk: true });
+      face2.position.set(0, 1.36, 0.028);
+      face2.rotation.z = -0.05;
+      sg.add(face2);
+
+      // Iron bracket + hanging amber trail marker lantern
+      const hook = box(0.22, 0.03, 0.03, 0x334155, { ol: 0.004, y: 1.21, inkGroup: 'hm_sign_hook' });
+      hook.position.set(-0.12, 1.21, 0.03);
+      sg.add(hook);
+      const lGlow = glowMat(0xf59e0b, 1.2);
+      const bulb = sphere(0.058, lGlow, { ol: 0, inkGroup: 'hm_sign_bulb' });
+      bulb.position.set(-0.20, 1.12, 0.05);
+      bulb.userData.noInk = true;
+      sg.add(bulb);
+      const sl = new THREE.PointLight(0xffb454, 0.9, 5.8, 1.5);
+      sl.position.set(-0.2, 1.15, 0.2);
+      sg.add(sl);
+      sg.add(DETAIL.groundShadow(0.38, 0.38, 0.30));
+      sg.userData.practical = { light: sl, base: 0.9, flicker: 0.15, emissiveMats: [lGlow] };
+
+      onGround(sg, 1.32, -2.75, -0.44);
+    }
+
+    // ── LANDMARK 2: Abandoned Burnt-Orange A-Frame Hiking Tent & Dying Campfire ──
+    {
+      const tg = new THREE.Group();
+      const s = new THREE.Shape();
+      s.moveTo(-1.02, 0);
+      s.lineTo(0, 1.48);
+      s.lineTo(1.02, 0);
+      s.closePath();
+      const tentGeo = new THREE.ExtrudeGeometry(s, { depth: 2.15, bevelEnabled: false });
+      tentGeo.translate(0, 0, -1.075);
+      const tentMesh = new THREE.Mesh(tentGeo, toonMat(0xea580c, { steps: 2 }));
+      tentMesh.userData.inkGroup = 'hm_tent_body';
+      tg.add(tentMesh);
+      tg.add(box(0.16, 0.09, 2.22, 0xfef3c7, { y: 1.46, inkGroup: 'hm_tent_ridge' }));
+
+      const doorS = new THREE.Shape();
+      doorS.moveTo(-0.46, 0.02);
+      doorS.lineTo(0, 1.06);
+      doorS.lineTo(0.46, 0.02);
+      doorS.closePath();
+      const doorMesh = new THREE.Mesh(new THREE.ShapeGeometry(doorS), toonMat(0x161926, { steps: 1 }));
+      doorMesh.position.set(0, 0, 1.085);
+      doorMesh.userData.inkGroup = 'hm_tent_door';
+      tg.add(doorMesh);
+
+      // Abandoned hiking backpack & rolled sleeping mat outside the tent
+      const pack = box(0.38, 0.52, 0.24, 0x2563eb, { ol: 0.008, y: 0.26, inkGroup: 'hm_pack' });
+      pack.position.set(0.95, 0.26, 0.72);
+      pack.rotation.y = -0.35;
+      tg.add(pack);
+      const matRoll = cyl(0.09, 0.09, 0.56, 0xf59e0b, { ol: 0.006, y: 0, seg: 10, inkGroup: 'hm_mat' });
+      matRoll.rotation.z = Math.PI / 2;
+      matRoll.position.set(0.95, 0.56, 0.72);
+      tg.add(matRoll);
+
+      const inGlow = new THREE.PointLight(0xfb923c, 0.75, 4.4, 1.6);
+      inGlow.position.set(0, 0.55, 0.65);
+      tg.add(inGlow);
+      tg.add(DETAIL.groundShadow(1.5, 1.5, 0.34));
+      tg.userData.practical = { light: inGlow, base: 0.75, flicker: 0.18, emissiveMats: [] };
+
+      onGround(tg, -2.35, -5.15, 0.48);
+      onGround(PROPS.campfire({ intensity: 1.55 }), -1.52, -4.45);
+    }
+
+    // ── LANDMARK 3: Carved Mossy Volcanic-Stone Split Gate (Gapura Candi Bentar) + Offering Lanterns ──
+    {
+      const gg = new THREE.Group();
+      const stoneTex = TEX.mossyStone(0x6d7585, 0x3b6349, [1, 1]);
+      const stoneMat = toonMat(0xffffff, { map: stoneTex, steps: 2 });
+      const darkStoneMat = toonMat(0x4b5363, { steps: 2 });
+      const mossMat = toonMat(0x3a5d46, { steps: 2 });
+      const sashMat = toonMat(0x991b1b, { steps: 2 });
+
+      for (const side of [-1, 1]) {
+        const tag = side < 0 ? 'L' : 'R';
+        const px = side * 1.58;
+        const t0 = box(1.26, 0.58, 1.24, stoneMat, { y: 0.29, inkGroup: `hm_gap_${tag}_0` });
+        t0.position.x = px;
+        const t1 = box(1.00, 1.12, 0.98, stoneMat, { y: 1.14, inkGroup: `hm_gap_${tag}_1` });
+        t1.position.x = px + side * 0.04;
+        const t2 = box(0.82, 1.02, 0.82, stoneMat, { y: 2.21, inkGroup: `hm_gap_${tag}_2` });
+        t2.position.x = px + side * 0.08;
+        const t3 = box(0.60, 0.86, 0.62, darkStoneMat, { y: 3.15, inkGroup: `hm_gap_${tag}_3` });
+        t3.position.x = px + side * 0.12;
+        const capTop = box(0.40, 0.52, 0.42, darkStoneMat, { y: 3.84, inkGroup: `hm_gap_${tag}_4` });
+        capTop.position.x = px + side * 0.14;
+        // Carved temple finial spire atop each split pillar
+        const finial = cyl(0.06, 0.18, 0.42, darkStoneMat, { ol: 0.008, y: 4.30, seg: 6, inkGroup: `hm_gap_${tag}_5` });
+        finial.position.x = px + side * 0.14;
+        gg.add(t0, t1, t2, t3, capTop, finial);
+
+        // Stepped stone cornice eaves & draped moss cushions
+        const eave1 = box(1.16, 0.13, 1.14, mossMat, { y: 1.72, inkGroup: `hm_gap_${tag}_e1` });
+        eave1.position.x = px + side * 0.04;
+        const eave2 = box(0.96, 0.13, 0.94, mossMat, { y: 2.74, inkGroup: `hm_gap_${tag}_e2` });
+        eave2.position.x = px + side * 0.08;
+        const eave3 = box(0.72, 0.11, 0.72, mossMat, { y: 3.60, inkGroup: `hm_gap_${tag}_e3` });
+        eave3.position.x = px + side * 0.12;
+        gg.add(eave1, eave2, eave3);
+
+        // Crimson offering cloth sash + gold trim border
+        const sash = box(1.05, 0.26, 1.03, sashMat, { y: 1.02, inkGroup: `hm_gap_${tag}_sash` });
+        sash.position.x = px + side * 0.04;
+        const trimGold = box(1.07, 0.04, 1.05, 0xf59e0b, { ol: 0, y: 0.89, inkGroup: `hm_gap_${tag}_sg` });
+        trimGold.position.x = px + side * 0.04;
+        gg.add(sash, trimGold);
+
+        // Flickering red-amber stone offering lantern pedestal
+        const lg = new THREE.Group();
+        const ped = box(0.44, 0.86, 0.44, stoneMat, { y: 0.43, inkGroup: `hm_lan_${tag}_p` });
+        lg.add(ped);
+        const roof = outlinedMesh(new THREE.ConeGeometry(0.42, 0.24, 4), darkStoneMat, { outline: 0.01, inkGroup: `hm_lan_${tag}_r` });
+        roof.rotation.y = Math.PI / 4;
+        roof.position.y = 1.30;
+        lg.add(roof);
+        const fm = glowMat(0xef4444, 1.38);
+        const core = box(0.26, 0.30, 0.26, fm, { ol: 0.006, y: 1.01, inkGroup: `hm_lan_${tag}_core` });
+        lg.add(core);
+        const halo = sphere(0.26, new THREE.MeshBasicMaterial({ color: 0xf87171, transparent: true, opacity: 0.34, depthWrite: false }), { ol: 0 });
+        halo.position.y = 1.01;
+        halo.userData.noInk = true;
+        lg.add(halo);
+        const pl = new THREE.PointLight(0xff4d4d, 1.9, 8.0, 1.4);
+        pl.position.set(0, 1.15, 0.25);
+        lg.add(pl);
+        lg.add(DETAIL.groundShadow(0.55, 0.55, 0.34));
+        lg.userData.practical = { light: pl, base: 1.9, flicker: 0.36, emissiveMats: [fm] };
+        lg.position.set(px - side * 0.16, 0, 1.05);
+        gg.add(lg);
+
+        // Pillar ground shadow
+        const ps = DETAIL.groundShadow(1.1, 1.1, 0.36);
+        ps.position.set(px, 0.018, 0);
+        gg.add(ps);
+      }
+
+      // Mossy carved stone threshold steps across trail
+      const step = box(2.45, 0.09, 1.05, stoneMat, { y: 0.045, inkGroup: 'hm_gap_step' });
+      gg.add(step);
+
+      onGround(gg, 0, -9.8, 0);
+    }
+
+    // Faceted crag boulder clusters, arched woodland ferns, fallen mossy logs & glowing mushrooms
+    const rocks = [
+      [-1.98, -2.15, 0.92, 31], [2.18, -4.65, 1.02, 32], [-2.12, -7.85, 0.80, 33],
+      [2.18, -7.95, 0.84, 34], [-2.75, -12.6, 1.22, 35], [2.85, -13.1, 1.12, 36],
+      [-3.45, -3.6, 0.95, 37], [3.55, -8.8, 1.05, 38],
+    ];
+    for (const [rx, rz, rs, rseed] of rocks) {
+      onGround(DETAIL.cragRockCluster({ color: 0x5c6678, moss: 0x3b6348, size: rs, seed: rseed }), rx, rz, rseed);
+      onGround(DETAIL.fernCluster({ color: 0x426f4c, size: 0.92, seed: rseed + 20 }), rx + (rx < 0 ? 0.42 : -0.40), rz + 0.32, rseed);
+    }
+
+    // Layered woodland ferns & comic grass tufts lining both sides of the trail
+    for (let i = 0; i < 26; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const fz = 1.6 - i * 0.72;
+      const fx = pathCenterX(fz) + side * (1.42 + rng() * 1.9);
+      if (Math.hypot(fx + 2.35, fz + 5.15) < 1.8) continue;
+      if (Math.hypot(fx - 1.32, fz + 2.75) < 0.9) continue;
+      if (Math.abs(fz + 9.8) < 1.5 && Math.abs(fx) < 2.2) continue;
+      if (i % 3 === 0) {
+        onGround(PROPS.grassTuft({ color: 0x487050, size: 0.9 + rng() * 0.35 }), fx, fz, (rng() - 0.5) * 0.6);
+      } else {
+        onGround(DETAIL.fernCluster({ color: i % 2 === 0 ? 0x3c6948 : 0x4b7a52, size: 0.68 + rng() * 0.48, seed: i + 150 }), fx, fz, rng() * 6);
+      }
+    }
+
+    // Fallen mossy logs & subtle eerie glowing blue woodland mushrooms along the damp trail banks
+    onGround(DETAIL.fallenLog({ bark: 0x5c3c2a, moss: 0x3b6348, len: 2.0, seed: 11 }), 2.85, -5.6, -0.48);
+    onGround(DETAIL.fallenLog({ bark: 0x5c3c2a, moss: 0x3b6348, len: 1.8, seed: 12 }), -3.15, -13.6, 0.55);
+    for (const [mx, mz, ms] of [[1.75, -3.8, 1.0], [-1.72, -7.2, 0.95], [1.95, -11.4, 1.1], [-1.85, -12.2, 1.0]]) {
+      onGround(DETAIL.mushroomCluster({ cap: 0x38bdf8, glow: true, size: ms, seed: Math.round(Math.abs(mz * 10)) }), mx, mz, mx);
+    }
+
+    // Drifting midground valley mist ribbons bridging foreground -> Gapura -> misty dark forest
+    const mistSpecs = [
+      [-0.3, 1.05, -7.4, 12.5, 2.2, 0.34],
+      [0.4, 1.35, -12.6, 16.0, 3.0, 0.44],
+      [-0.2, 1.85, -18.5, 22.0, 3.8, 0.48],
+    ];
+    mistSpecs.forEach(([mx, my, mz, mw, mh, op], idx) => {
+      const r = DETAIL.mistRibbon({ width: mw, height: mh, color: 0x8da6cf, opacity: op, seed: idx + 21, drift: 0.42 });
+      r.position.set(mx, heightAt(mx, mz) + my, mz);
+      b.group.add(r);
+      b.animators.push(r.userData.update);
+    });
+
+    // Subtle diagonal moonlight shafts cutting through the pine canopy toward the Gapura
+    const shaft1 = DETAIL.lightShaft({ width: 3.4, height: 9.5, color: 0xbcd4ff, opacity: 0.14, tiltZ: 0.24 });
+    shaft1.position.set(-1.1, 4.6, -8.5);
+    b.group.add(shaft1);
+    const shaft2 = DETAIL.lightShaft({ width: 2.8, height: 8.5, color: 0xbcd4ff, opacity: 0.11, tiltZ: 0.26 });
+    shaft2.position.set(1.6, 4.4, -12.2);
+    b.group.add(shaft2);
+
+    // Rich layered far horizon: continuous serrated pine canopy + 2-tone sculpted alpine peaks + valley mist bank + hilltop tower
+    b.backdrop('treeline', { radius: 42, count: 135, color: 0x223836, kind: 'pine' });
+    b.backdrop('mountains', {
+      radius: 114,
+      layers: 3,
+      height: 36,
+      color: 0x353c66,
+      snow: false,
+      mist: 0.56,
+    });
+    b.backdrop('mistBank', { radius: 32, layers: 2, height: 8.0, y: 1.6, opacity: 0.42, color: 0x8da6cf });
+    b.backdrop('farLandmarks', { kind: 'radio_tower', radius: 94, azimuthDeg: 17, y: 12, color: 0x242c47 });
+
+    b.anchors = {
+      signpost: [1.66, 1.6, -2.55],
+      tent: [-2.62, 0.8, -5.35],
+      campfire: [-1.62, 0.4, -4.55],
+      gapura: [0, 1.6, -9.8],
+      path: [0, 0, -14],
+    };
+    return b.finish({
+      interior: false,
+      defaults: { sky: 'night_clear', weather: 'fireflies', fog: [12, 54] },
+      cam: { pos: [0, 1.56, 1.4], look: [0, 1.32, -5.0] },
+      shadow: { center: [0, 0, -5], size: 18 },
     });
   },
 
@@ -889,6 +1340,8 @@ export const ENVIRONMENTS = {
       shadow: { center: [0, 0, -4], size: 8 },
     });
   },
+
+  twilight_shrine_trail: composeDetailedScene(SCENE_KIT_BLUEPRINTS.twilight_shrine_trail),
 };
 
 export const ENVIRONMENT_NAMES = Object.keys(ENVIRONMENTS);
@@ -896,14 +1349,29 @@ export const ENVIRONMENT_NAMES = Object.keys(ENVIRONMENTS);
 export const ENV_DEFAULT_SKY = {
   bedroom: 'night_city', living_room: 'golden_hour', classroom: 'day_clear', school_hallway: 'dusk',
   hospital_corridor: 'night_clear', office: 'day_cloudy', cafe: 'golden_hour', convenience_store: 'night_city',
-  city_street: 'night_city', rooftop: 'sunset', forest: 'twilight', park: 'day_clear', beach: 'golden_hour',
+  city_street: 'night_city', rooftop: 'sunset', forest: 'twilight', haunted_mountain: 'night_clear', park: 'day_clear', beach: 'golden_hour',
   suburb: 'day_clear', alley: 'storm', elevator: 'night_clear', castle_hall: 'dusk', spaceship: 'space', studio: 'day_clear',
+  twilight_shrine_trail: 'twilight',
 };
 export const ENV_LOCKED_SKY = new Set(['spaceship']);
 
+export function registerEnvironment(name, builderOrBlueprint, defaultSky = 'twilight') {
+  ENVIRONMENTS[name] = typeof builderOrBlueprint === 'function'
+    ? builderOrBlueprint
+    : composeDetailedScene(builderOrBlueprint);
+  if (!ENV_DEFAULT_SKY[name]) ENV_DEFAULT_SKY[name] = defaultSky;
+  if (!ENVIRONMENT_NAMES.includes(name)) ENVIRONMENT_NAMES.push(name);
+}
+
 export function buildEnvironment(name, ctx, opts = {}) {
-  const fn = ENVIRONMENTS[name] || ENVIRONMENTS.studio;
   const b = new EnvBuilder(ctx);
+  if (opts && opts.sceneKit) {
+    const fn = composeDetailedScene(opts.sceneKit);
+    const env = fn(b, opts);
+    env.name = opts.sceneKit.id || name || 'custom_kit';
+    return env;
+  }
+  const fn = ENVIRONMENTS[name] || ENVIRONMENTS.studio;
   const env = fn(b, opts);
   env.name = ENVIRONMENTS[name] ? name : 'studio';
   return env;

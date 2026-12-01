@@ -299,11 +299,26 @@ export const PROPS = {
     const glass = plane(w, h, new THREE.MeshBasicMaterial({ color: 0xbfdbfe, transparent: true, opacity: 0.06, depthWrite: false }), { noInk: true });
     g.add(glass);
     if (curtains) {
+      const darkFold = new THREE.Color(curtains).offsetHSL(0, 0, -0.07).getHex();
       for (const sx of [-1, 1]) {
-        const c = box(0.3, h + 0.35, 0.06, curtains, { ol: 0.01, y: 0, inkGroup: `wf_${uid}_curt_${sx}` });
-        c.position.set(sx * (w / 2 + 0.12), 0.05, 0.12); g.add(c);
+        const baseX = sx * (w / 2 + 0.14);
+        for (let f = 0; f < 3; f++) {
+          const pleat = cyl(0.06, 0.08, h + 0.34, f === 1 ? darkFold : curtains, {
+            ol: 0.008, seg: 10, y: 0, inkGroup: `wf_${uid}_curt_${sx}`,
+          });
+          pleat.position.set(baseX + (f - 1) * 0.085, 0.03, 0.12 + (f === 1 ? 0.03 : 0));
+          g.add(pleat);
+        }
       }
-      const rod = cyl(0.015, 0.015, w + 0.9, 0x374151, { ol: 0, y: 0, inkGroup: `wf_${uid}_rod` }); rod.rotation.z = Math.PI / 2; rod.position.set(0, h / 2 + 0.22, 0.14); g.add(rod);
+      const rod = cyl(0.016, 0.016, w + 0.96, 0x374151, { ol: 0.004, y: 0, seg: 8, inkGroup: `wf_${uid}_rod` });
+      rod.rotation.z = Math.PI / 2;
+      rod.position.set(0, h / 2 + 0.22, 0.14);
+      g.add(rod);
+      for (const sx of [-1, 1]) {
+        const fin = sphere(0.034, 0xd97706, { ol: 0.004, seg: 10, inkGroup: `wf_${uid}_fin_${sx}` });
+        fin.position.set(sx * (w / 2 + 0.5), h / 2 + 0.22, 0.14);
+        g.add(fin);
+      }
     }
     return g;
   },
@@ -414,10 +429,12 @@ export const PROPS = {
   vendingMachine({ color = 0xef4444, glow = 0xfffbeb } = {}) {
     const uid = _propSeq++;
     const g = new THREE.Group();
-    g.add(box(0.95, 1.9, 0.75, color, { inkGroup: `vm_${uid}_b` }));
-    const gm = glowMat(glow, 1);
-    const win = plane(0.6, 1.1, gm, { inkGroup: `vm_${uid}_w` }); win.position.set(-0.1, 1.2, 0.377); g.add(win);
-    const l = new THREE.PointLight(glow, 0.8, 4, 1.5); l.position.set(0, 1.2, 0.9); g.add(l);
+    g.add(box(0.98, 1.94, 0.76, color, { inkGroup: `vm_${uid}_b` }));
+    const cap = box(1.02, 0.08, 0.80, 0x1e293b, { ol: 0.006, y: 1.96, inkGroup: `vm_${uid}_c` });
+    g.add(cap);
+    const gm = new THREE.MeshBasicMaterial({ map: TEX.vendingFront(color), toneMapped: false });
+    const win = plane(0.84, 1.66, gm, { inkGroup: `vm_${uid}_w` }); win.position.set(0, 1.0, 0.384); g.add(win);
+    const l = new THREE.PointLight(glow, 0.8, 4.2, 1.5); l.position.set(0, 1.2, 0.9); g.add(l);
     return practical(g, l, { emissiveMats: [gm] });
   },
 

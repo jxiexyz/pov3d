@@ -19,6 +19,11 @@
     "moto:stills": "bash make.sh moto-night-30s stills 720 24 540x960",
     "moto:540p": "bash make.sh moto-night-30s full 720 24 540x960",
     "moto:hd": "bash make.sh moto-night-30s full 720 24 1080x1920",
+    "gunung:stills": "bash make.sh gunung-angker-30s stills 720 24 540x960",
+    "gunung:540p": "bash make.sh gunung-angker-30s full 720 24 540x960",
+    "gunung:hd": "bash make.sh gunung-angker-30s full 720 24 1080x1920",
+    "template:stills": "bash make.sh _detailed-template stills 360 24 720x1280",
+    "template:render": "bash make.sh _detailed-template full 360 24 720x1280",
     "preview": "node render/preview-server.mjs"
   },
   "dependencies": {

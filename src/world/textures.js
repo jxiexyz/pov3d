@@ -392,35 +392,494 @@ export const TEX = {
   },
 
   facade(base = 0x767f8f, litColor = 0xfef08a, darkColor = 0x283244, litRatio = 0.4, seed = 1, cols = 4, rows = 8) {
-    return canvasTex(`lc_facade${base}-${litColor}-${darkColor}-${litRatio}-${seed}-${cols}x${rows}`, 128, 256, (ctx, W, H) => {
+    return canvasTex(`lc_facade2_${base}-${litColor}-${darkColor}-${litRatio}-${seed}-${cols}x${rows}`, 256, 512, (ctx, W, H) => {
       ctx.fillStyle = hex(base);
       ctx.fillRect(0, 0, W, H);
       const rng = makeRng(seed);
       const cw = W / cols;
       const rh = H / rows;
+
+      // Subtle architectural vertical pilaster bands between window columns
+      ctx.fillStyle = shade(base, -0.05);
+      for (let c = 0; c <= cols; c++) {
+        ctx.fillRect(c * cw - 2.5, 0, 5, H);
+      }
+
+      // Subtle stone/concrete horizontal floor belt-courses
       for (let r = 0; r < rows; r++) {
+        const y0 = r * rh;
+        ctx.fillStyle = shade(base, 0.06);
+        ctx.fillRect(0, y0, W, Math.max(3, rh * 0.07));
+        ctx.fillStyle = shade(base, -0.10);
+        ctx.fillRect(0, y0 + Math.max(3, rh * 0.07), W, 2.5);
+        ctx.strokeStyle = INK_HEX;
+        ctx.globalAlpha = 0.55;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(0, y0 + Math.max(3, rh * 0.07));
+        ctx.lineTo(W, y0 + Math.max(3, rh * 0.07));
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+
         for (let c = 0; c < cols; c++) {
           const lit = rng() < litRatio;
-          const wx = c * cw + cw * 0.18;
-          const wy = r * rh + rh * 0.2;
-          const ww = cw * 0.64;
+          const wx = c * cw + cw * 0.16;
+          const wy = y0 + rh * 0.20;
+          const ww = cw * 0.68;
           const wh = rh * 0.58;
+
+          // Recessed shadow header above window
+          ctx.fillStyle = shade(base, -0.16);
+          ctx.fillRect(wx - 2, wy - 4, ww + 4, 5);
+
+          // Window glass fill
           ctx.fillStyle = lit ? hex(litColor) : hex(darkColor);
           ctx.fillRect(wx, wy, ww, wh);
+
+          // Interior blinds / warm room depth hint on lit windows
+          if (lit) {
+            ctx.fillStyle = shade(litColor, -0.14);
+            const blindH = wh * (0.18 + rng() * 0.25);
+            ctx.fillRect(wx + 1, wy + 1, ww - 2, blindH);
+            if (rng() < 0.45) {
+              // Subtle silhouette curtain on one edge
+              ctx.fillStyle = 'rgba(30, 41, 59, 0.22)';
+              ctx.fillRect(wx + 1, wy + 1, ww * 0.24, wh - 2);
+            }
+          }
+
           // Crisp Ligne Claire diagonal glass glint
-          ctx.fillStyle = lit ? 'rgba(255,255,255,0.28)' : 'rgba(186,230,253,0.16)';
+          ctx.fillStyle = lit ? 'rgba(255,255,255,0.32)' : 'rgba(186,230,253,0.18)';
           ctx.beginPath();
           ctx.moveTo(wx + 2, wy + wh * 0.65);
-          ctx.lineTo(wx + ww * 0.58, wy + 2);
-          ctx.lineTo(wx + ww * 0.85, wy + 2);
-          ctx.lineTo(wx + 2, wy + wh * 0.92);
+          ctx.lineTo(wx + ww * 0.54, wy + 2);
+          ctx.lineTo(wx + ww * 0.78, wy + 2);
+          ctx.lineTo(wx + 2, wy + wh * 0.88);
           ctx.closePath();
           ctx.fill();
+
+          // Window mullions & crisp frame
           ctx.strokeStyle = INK_HEX;
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 2.2;
           ctx.strokeRect(wx, wy, ww, wh);
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(wx + ww * 0.5, wy);
+          ctx.lineTo(wx + ww * 0.5, wy + wh);
+          ctx.moveTo(wx, wy + wh * 0.56);
+          ctx.lineTo(wx + ww, wy + wh * 0.56);
+          ctx.stroke();
+
+          // Projecting concrete window sill
+          ctx.fillStyle = shade(base, 0.10);
+          ctx.fillRect(wx - 3, wy + wh, ww + 6, Math.max(3, rh * 0.065));
+          ctx.strokeStyle = INK_HEX;
+          ctx.lineWidth = 1.6;
+          ctx.strokeRect(wx - 3, wy + wh, ww + 6, Math.max(3, rh * 0.065));
         }
       }
+    }, { repeat: [1, 1] });
+  },
+
+  /** Rich Ligne Claire woodland moss & forest floor texture with layered tufts, roots, and pebbles */
+  forestFloor(base = 0x3b5742, moss = 0x4f7553, repeat = [1, 1]) {
+    return canvasTex(`lc_ff_${base}_${moss}`, 512, 512, (ctx, W, H) => {
+      ctx.fillStyle = hex(base);
+      ctx.fillRect(0, 0, W, H);
+      const rng = makeRng((base ^ moss) % 997);
+
+      // Soft organic moss & soil patches (gouache washes, clean edges)
+      for (let i = 0; i < 16; i++) {
+        const px = rng() * W;
+        const py = rng() * H;
+        const rx = 28 + rng() * 58;
+        const ry = 20 + rng() * 44;
+        ctx.fillStyle = i % 3 === 0 ? shade(base, -0.07) : hex(moss);
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        ctx.ellipse(px, py, rx, ry, rng() * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Scattered fallen pine needles / leaf flecks
+      ctx.strokeStyle = shade(base, -0.22);
+      ctx.lineWidth = 2.2;
+      for (let i = 0; i < 65; i++) {
+        const x = 8 + rng() * (W - 16);
+        const y = 8 + rng() * (H - 16);
+        const ang = rng() * Math.PI * 2;
+        const len = 7 + rng() * 11;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+        ctx.stroke();
+      }
+
+      // Hand-inked comic grass M-tufts
+      ctx.strokeStyle = INK_HEX;
+      for (let i = 0; i < 28; i++) {
+        const x = 18 + rng() * (W - 36);
+        const y = 20 + rng() * (H - 32);
+        const s = 0.7 + rng() * 0.65;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(x - 10 * s, y);
+        ctx.lineTo(x - 6 * s, y - 10 * s);
+        ctx.lineTo(x - 1 * s, y - 3 * s);
+        ctx.lineTo(x + 2 * s, y - 13 * s);
+        ctx.lineTo(x + 6 * s, y - 3 * s);
+        ctx.lineTo(x + 10 * s, y - 9 * s);
+        ctx.lineTo(x + 12 * s, y);
+        ctx.stroke();
+      }
+
+      // Outlined moss pebbles & tiny clover/leaf clusters
+      for (let i = 0; i < 12; i++) {
+        const px = 20 + rng() * (W - 40);
+        const py = 20 + rng() * (H - 40);
+        const rx = 5 + rng() * 8;
+        const ry = 3.5 + rng() * 5;
+        ctx.fillStyle = shade(base, 0.08);
+        ctx.strokeStyle = INK_HEX;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(px, py, rx, ry, (rng() - 0.5) * 0.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }, { repeat });
+  },
+
+  /** Stepping-stone & packed-earth trail texture with hand-drawn border stones and comic contour strokes */
+  cobblePath(dirt = 0x8a6d59, stone = 0x767c8a, repeat = [1, 1]) {
+    return canvasTex(`lc_cobble_${dirt}_${stone}`, 512, 512, (ctx, W, H) => {
+      ctx.fillStyle = hex(dirt);
+      ctx.fillRect(0, 0, W, H);
+      const rng = makeRng((dirt ^ stone) % 977);
+
+      // Subtle wheel/foot-worn lighter center track
+      const grad = ctx.createLinearGradient(0, 0, W, 0);
+      grad.addColorStop(0, shade(dirt, -0.10));
+      grad.addColorStop(0.18, hex(dirt));
+      grad.addColorStop(0.5, shade(dirt, 0.06));
+      grad.addColorStop(0.82, hex(dirt));
+      grad.addColorStop(1, shade(dirt, -0.10));
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Embedded flat stepping flagstones along the path
+      for (let i = 0; i < 14; i++) {
+        const px = W * (0.20 + rng() * 0.60);
+        const py = (i + 0.5) * (H / 14) + (rng() - 0.5) * 14;
+        const rx = 20 + rng() * 24;
+        const ry = 10 + rng() * 12;
+        ctx.fillStyle = shade(stone, (rng() - 0.5) * 0.08);
+        ctx.strokeStyle = INK_HEX;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.roundRect(px - rx, py - ry, rx * 2, ry * 2, 9);
+        ctx.fill();
+        ctx.stroke();
+        // Tiny stone highlight bevel
+        ctx.strokeStyle = shade(stone, 0.14);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(px - rx + 7, py - ry + 4);
+        ctx.lineTo(px + rx - 10, py - ry + 4);
+        ctx.stroke();
+      }
+
+      // Comic dirt contour dashes & gravel pebbles
+      ctx.strokeStyle = INK_HEX;
+      ctx.lineWidth = 2.2;
+      for (let i = 0; i < 32; i++) {
+        const x = 16 + rng() * (W - 50);
+        const y = 10 + rng() * (H - 20);
+        const len = 10 + rng() * 22;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x + len * 0.5, y - 2, x + len, y);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 18; i++) {
+        const px = 14 + rng() * (W - 28);
+        const py = 14 + rng() * (H - 28);
+        ctx.fillStyle = shade(dirt, -0.12);
+        ctx.strokeStyle = INK_HEX;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(px, py, 4 + rng() * 4, 2.5 + rng() * 2.5, rng(), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }, { repeat });
+  },
+
+  /** Mossy carved volcanic stone masonry with ink cracks & weathered lichen */
+  mossyStone(base = 0x6b7382, moss = 0x3b6349, repeat = [1, 1]) {
+    return canvasTex(`lc_mstone_${base}_${moss}`, 256, 256, (ctx, W, H) => {
+      ctx.fillStyle = shade(base, -0.14);
+      ctx.fillRect(0, 0, W, H);
+      const rng = makeRng((base + moss) % 947);
+      const rows = 6;
+      const bh = H / rows;
+      for (let r = 0; r < rows; r++) {
+        let x = -(rng() * 32);
+        while (x < W) {
+          const bw = 44 + rng() * 38;
+          ctx.fillStyle = shade(base, (rng() - 0.5) * 0.08);
+          ctx.strokeStyle = INK_HEX;
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.roundRect(x + 2, r * bh + 2, bw - 4, bh - 4, 4);
+          ctx.fill();
+          ctx.stroke();
+
+          // Carved inner relief line on some blocks
+          if (rng() < 0.35) {
+            ctx.strokeStyle = shade(base, -0.16);
+            ctx.lineWidth = 1.6;
+            ctx.strokeRect(x + 7, r * bh + 7, bw - 14, bh - 14);
+          }
+          // Moss patch clinging to mortar joint
+          if (rng() < 0.32) {
+            ctx.fillStyle = hex(moss);
+            ctx.beginPath();
+            ctx.ellipse(x + bw * 0.35, r * bh + bh - 4, 10 + rng() * 10, 4 + rng() * 3, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          x += bw;
+        }
+      }
+    }, { repeat });
+  },
+
+  /** Wet city asphalt with road seams, fine cracks & rain-sheen streaks */
+  wetAsphalt(base = 0x393f4c, repeat = [1, 1]) {
+    return canvasTex(`lc_wasph_${base}`, 512, 512, (ctx, W, H) => {
+      ctx.fillStyle = hex(base);
+      ctx.fillRect(0, 0, W, H);
+      const rng = makeRng(base % 919);
+
+      // Subtle darker tire-track wear bands
+      ctx.fillStyle = shade(base, -0.05);
+      ctx.fillRect(W * 0.18, 0, W * 0.14, H);
+      ctx.fillRect(W * 0.68, 0, W * 0.14, H);
+
+      // Subtle glossy rain-wet sheen streaks
+      ctx.fillStyle = shade(base, 0.09);
+      ctx.globalAlpha = 0.35;
+      for (let i = 0; i < 12; i++) {
+        const px = rng() * W;
+        const py = rng() * H;
+        ctx.beginPath();
+        ctx.ellipse(px, py, 12 + rng() * 28, 35 + rng() * 65, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Crisp comic tar cracks & expansion seam
+      ctx.strokeStyle = INK_HEX;
+      ctx.globalAlpha = 0.65;
+      ctx.lineWidth = 2.2;
+      for (let i = 0; i < 6; i++) {
+        let cx = rng() * W;
+        let cy = rng() * H;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        for (let s = 0; s < 5; s++) {
+          cx += (rng() - 0.5) * 36;
+          cy += 12 + rng() * 28;
+          ctx.lineTo(cx, cy);
+        }
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }, { repeat });
+  },
+
+  /** Overlapping Franco-Belgian roof tiles */
+  roofTiles(base = 0xb4533c, repeat = [2, 2]) {
+    return canvasTex(`lc_roof_${base}`, 256, 256, (ctx, W, H) => {
+      ctx.fillStyle = hex(base);
+      ctx.fillRect(0, 0, W, H);
+      const rows = 8;
+      const cols = 6;
+      const rh = H / rows;
+      const cw = W / cols;
+      const rng = makeRng(base % 883);
+      for (let r = 0; r < rows; r++) {
+        const off = (r % 2) * cw * 0.5;
+        for (let c = -1; c <= cols; c++) {
+          const x = c * cw + off;
+          const y = r * rh;
+          ctx.fillStyle = shade(base, (rng() - 0.5) * 0.08);
+          ctx.strokeStyle = INK_HEX;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + cw, y);
+          ctx.lineTo(x + cw, y + rh * 0.72);
+          ctx.quadraticCurveTo(x + cw * 0.5, y + rh * 1.15, x, y + rh * 0.72);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+    }, { repeat });
+  },
+
+  /** Detailed Ligne Claire Japanese/Urban Vending Machine front display */
+  vendingFront(accent = 0xef4444) {
+    return canvasTex(`lc_vend_${accent}`, 256, 384, (ctx, W, H) => {
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = INK_HEX;
+      ctx.lineWidth = 5;
+      ctx.strokeRect(4, 4, W - 8, H - 8);
+
+      // 3 rows of colorful beverage cans/bottles behind glass
+      const cans = ['#ef4444', '#38bdf8', '#22c55e', '#f59e0b', '#a855f7', '#ec4899', '#14b8a6', '#facc15'];
+      for (let row = 0; row < 3; row++) {
+        const ry = 22 + row * 94;
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillRect(14, ry, W - 28, 76);
+        ctx.strokeStyle = INK_HEX;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(14, ry, W - 28, 76);
+
+        for (let c = 0; c < 6; c++) {
+          const cx = 24 + c * 36;
+          const col = cans[(row * 5 + c) % cans.length];
+          ctx.fillStyle = col;
+          ctx.fillRect(cx, ry + 18, 24, 38);
+          ctx.strokeStyle = INK_HEX;
+          ctx.lineWidth = 2.2;
+          ctx.strokeRect(cx, ry + 18, 24, 38);
+          // White label band
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(cx + 2, ry + 28, 20, 10);
+          // Glowing red/blue selection button under can
+          ctx.fillStyle = c % 2 === 0 ? '#ef4444' : '#3b82f6';
+          ctx.fillRect(cx + 3, ry + 61, 18, 9);
+          ctx.strokeRect(cx + 3, ry + 61, 18, 9);
+        }
+      }
+
+      // Lower illuminated header & pickup chute
+      ctx.fillStyle = hex(accent);
+      ctx.fillRect(14, 308, W - 28, 22);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(20, 338, W - 40, 34);
+      ctx.strokeStyle = INK_HEX;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(20, 338, W - 40, 34);
+    }, { repeat: [1, 1] });
+  },
+
+  /** Illustrated framed Ligne Claire landscape painting for interiors */
+  framedLandscape(skyA = 0x60a5fa, skyB = 0xfde68a, mtn = 0x5c6f94, seed = 1) {
+    return canvasTex(`lc_art_${skyA}_${skyB}_${mtn}_${seed}`, 256, 192, (ctx, W, H) => {
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, hex(skyA));
+      g.addColorStop(0.65, hex(skyB));
+      g.addColorStop(1, '#f8fafc');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+
+      // Sun
+      ctx.fillStyle = '#fffbeb';
+      ctx.strokeStyle = INK_HEX;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(W * 0.72, H * 0.30, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Mountain silhouette
+      ctx.fillStyle = hex(mtn);
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      ctx.lineTo(0, H * 0.62);
+      ctx.lineTo(W * 0.28, H * 0.36);
+      ctx.lineTo(W * 0.54, H * 0.58);
+      ctx.lineTo(W * 0.78, H * 0.42);
+      ctx.lineTo(W, H * 0.60);
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Foreground hill
+      ctx.fillStyle = '#4d7c52';
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      ctx.quadraticCurveTo(W * 0.45, H * 0.62, W, H * 0.78);
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }, { repeat: [1, 1] });
+  },
+
+  /** Soft drifting valley mist / ground fog ribbon texture (noInk transparent plane) */
+  mistBand(color = 0x9fb5d4, seed = 1) {
+    return canvasTex(`lc_mist_${color}_${seed}`, 512, 128, (ctx, W, H) => {
+      ctx.clearRect(0, 0, W, H);
+      const c = new THREE.Color(color);
+      const r = Math.round(c.r * 255);
+      const g = Math.round(c.g * 255);
+      const b = Math.round(c.b * 255);
+      const rng = makeRng(seed * 31 + (color % 97));
+
+      // Layered soft cloud-like mist wisps fading smoothly to 0 at edges
+      for (let i = 0; i < 16; i++) {
+        const cx = W * (0.12 + rng() * 0.76);
+        const cy = H * (0.38 + rng() * 0.36);
+        const rx = 55 + rng() * 95;
+        const ry = 20 + rng() * 34;
+        const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, rx);
+        grad.addColorStop(0, `rgba(${r},${g},${b},0.34)`);
+        grad.addColorStop(0.55, `rgba(${r},${g},${b},0.16)`);
+        grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(1, ry / rx);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, rx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }, { repeat: [1, 1] });
+  },
+
+  /** Diagonal stylized volumetric moonbeam / sunbeam light shaft */
+  lightShaft(color = 0xc7d9ff) {
+    return canvasTex(`lc_shaft_${color}`, 128, 256, (ctx, W, H) => {
+      ctx.clearRect(0, 0, W, H);
+      const c = new THREE.Color(color);
+      const r = Math.round(c.r * 255);
+      const g = Math.round(c.g * 255);
+      const b = Math.round(c.b * 255);
+      const gradV = ctx.createLinearGradient(0, 0, 0, H);
+      gradV.addColorStop(0, `rgba(${r},${g},${b},0.36)`);
+      gradV.addColorStop(0.55, `rgba(${r},${g},${b},0.16)`);
+      gradV.addColorStop(1, `rgba(${r},${g},${b},0.0)`);
+      ctx.fillStyle = gradV;
+      ctx.fillRect(0, 0, W, H);
+
+      // Soft side feathering using destination-in
+      ctx.globalCompositeOperation = 'destination-in';
+      const gradH = ctx.createLinearGradient(0, 0, W, 0);
+      gradH.addColorStop(0, 'rgba(255,255,255,0)');
+      gradH.addColorStop(0.28, 'rgba(255,255,255,1)');
+      gradH.addColorStop(0.72, 'rgba(255,255,255,1)');
+      gradH.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = gradH;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'source-over';
     }, { repeat: [1, 1] });
   },
 

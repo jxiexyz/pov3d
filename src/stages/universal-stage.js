@@ -158,21 +158,24 @@ export class UniversalStage {
 
   _resolveBeatContext(b) {
     const bw = b.world || {};
-    const env = bw.env || this.world.env || 'studio';
+    const sceneKit = bw.sceneKit !== undefined ? bw.sceneKit : (bw.env ? null : (this.world.sceneKit || null));
+    const env = bw.env || (sceneKit ? (sceneKit.id || 'custom_kit') : null) || this.world.env || 'studio';
     const mood = resolveMood(b.genre || this.ep.genre || 'storytime', this.ep.mood, b.mood);
-    let sky = bw.sky || this.world.sky || null;
+    let sky = bw.sky || this.world.sky || (sceneKit?.defaults?.sky) || null;
     if (!sky) sky = ENV_LOCKED_SKY.has(env) ? ENV_DEFAULT_SKY[env] : (mood.sky || ENV_DEFAULT_SKY[env] || 'day_clear');
-    const weather = bw.weather !== undefined ? bw.weather : (this.world.weather !== undefined ? this.world.weather : mood.weather);
+    const weather = bw.weather !== undefined ? bw.weather : (this.world.weather !== undefined ? this.world.weather : (sceneKit?.defaults?.weather ?? mood.weather));
+    const envOptions = { ...(this.world.envOptions || {}), ...(bw.envOptions || {}) };
+    if (sceneKit) envOptions.sceneKit = sceneKit;
     return {
       env,
       envKey: `${env}@${sky}`,
-      envOptions: { ...(this.world.envOptions || {}), ...(bw.envOptions || {}) },
+      envOptions,
       sky,
       skyOverrides: { ...(this.world.skyOverrides || {}), ...(bw.skyOverrides || {}) },
       mood,
       weather: weather || null,
       weatherIntensity: bw.weatherIntensity ?? this.world.weatherIntensity ?? 1,
-      fog: bw.fog !== undefined ? bw.fog : this.world.fog,
+      fog: bw.fog !== undefined ? bw.fog : (this.world.fog !== undefined ? this.world.fog : sceneKit?.defaults?.fog),
     };
   }
 

@@ -164,18 +164,22 @@ const frag = /* glsl */ `
       col = mix(col, INK, clamp(rim * 1.2 * uSunVisible, 0.0, 1.0));
     }
 
-    // ── Ink-outlined Moon disc ─────────────────────────────────
+    // ── Ink-outlined Moon disc with soft atmospheric halo ──────
     if (uMoonVisible > 0.001) {
       vec3 md = normalize(uMoonDir);
       float mDot = dot(d, md);
-      float disc = smoothstep(uMoonSize, uMoonSize + 0.0004, mDot);
+      // Soft atmospheric moonlight halo glow around the moon
+      float halo = pow(clamp((mDot - 0.96) / 0.04, 0.0, 1.0), 4.0) * 0.28;
+      col += uMoonColor * halo * uMoonVisible;
+
+      float disc = smoothstep(uMoonSize, uMoonSize + 0.00022, mDot);
       vec3 side = normalize(cross(md, vec3(0.0, 1.0, 0.0)));
-      vec3 md2 = normalize(md + side * uMoonPhase * 0.035);
-      float cut = smoothstep(uMoonSize, uMoonSize + 0.0004, dot(d, md2));
+      vec3 md2 = normalize(md + side * uMoonPhase * 0.032);
+      float cut = smoothstep(uMoonSize, uMoonSize + 0.00022, dot(d, md2));
       float lit = disc * (1.0 - cut * step(0.001, abs(uMoonPhase)));
-      float rim = smoothstep(uMoonSize - 0.0006, uMoonSize - 0.0001, mDot) - disc;
+      float rim = (smoothstep(uMoonSize - 0.00024, uMoonSize - 0.00004, mDot) - disc) * (1.0 - cut * step(0.001, abs(uMoonPhase)) * 0.85);
       col = mix(col, uMoonColor, lit * uMoonVisible);
-      col = mix(col, INK, clamp(rim * uMoonVisible, 0.0, 1.0));
+      col = mix(col, INK, clamp(rim * 0.85 * uMoonVisible, 0.0, 1.0));
     }
 
     // ── Ligne Claire Ink-Outlined Stylized Clouds (spatial dilation -> ZERO floating grey smudges!) ──

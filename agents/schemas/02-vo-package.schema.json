@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "POV3D VO & Dialogue Package (Agent 2 -> Agent 3)",
+  "type": "object",
+  "required": [
+    "slug",
+    "language",
+    "fps",
+    "totalDurationSec",
+    "audioReady",
+    "voiceFile",
+    "lipsyncFile",
+    "lines",
+    "beatTimings"
+  ],
+  "properties": {
+    "slug": { "type": "string" },
+    "language": { "type": "string", "const": "en-US" },
+    "fps": { "type": "integer", "const": 24 },
+    "totalDurationSec": { "type": "number" },
+    "audioReady": { "type": "boolean" },
+    "ttsProviderUsed": { "type": "string" },
+    "voiceFile": { "type": ["string", "null"] },
+    "lipsyncFile": { "type": ["string", "null"] },
+    "lines": {
+      "type": "array",
+      "minItems": 4,
+      "items": {
+        "type": "object",
+        "required": ["id", "beatId", "speaker", "text", "captionChunks", "deliveryTone", "startSec", "endSec"],
+        "properties": {
+          "id": { "type": "string" },
+          "beatId": { "type": "string" },
+          "speaker": { "type": "string" },
+          "text": { "type": "string" },
+          "deliveryTone": { "type": "string" },
+          "audioFilter": { "type": "string", "enum": ["none", "glass", "pa"] },
+          "volume": { "type": "number" },
+          "clipFile": { "type": ["string", "null"] },
+          "startSec": { "type": "number" },
+          "endSec": { "type": "number" },
+          "captionChunks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["startSec", "endSec", "who", "text"],
+              "properties": {
+                "startSec": { "type": "number" },
+                "endSec": { "type": "number" },
+                "who": { "type": "string" },
+                "text": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "beatTimings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["beatId", "startSec", "endSec"],
+        "properties": {
+          "beatId": { "type": "string" },
+          "startSec": { "type": "number" },
+          "endSec": { "type": "number" }
+        }
+      }
+    }
+  }
+}
