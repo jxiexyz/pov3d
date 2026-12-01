@@ -82,8 +82,46 @@ try {
       console.warn('WARNING: POV3D_SKIP_AUDIT=1 set — bypassing Spatial & Physics Audit Harness!');
       return { ok: true, skipped: true };
     }
+    // Static Source Determinism Scan (catches Math.random / Date.now in episode.js & scene.js!)
+    const srcViolations = [];
+    for (const rel of [`episodes/${episode}/episode.js`, `episodes/${episode}/scene.js`]) {
+      if (!existsSync(rel)) continue;
+      const code = await readFile(rel, 'utf8');
+      const stripped = code.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+      if (/\bMath\.random\s*\(/.test(stripped)) {
+        srcViolations.push({
+          type: 'NONDETERMINISTIC_API',
+          beatId: 'source',
+          startFrame: 0,
+          endFrame: 0,
+          startTime: 0,
+          endTime: 0,
+          frameCount: 0,
+          pair: rel,
+          detail: 'Math.random() is forbidden — use makeRng(seed) from src/core/noise.js!',
+        });
+      }
+      if (/\bDate\.now\s*\(|\bnew\s+Date\s*\(/.test(stripped)) {
+        srcViolations.push({
+          type: 'NONDETERMINISTIC_API',
+          beatId: 'source',
+          startFrame: 0,
+          endFrame: 0,
+          startTime: 0,
+          endTime: 0,
+          frameCount: 0,
+          pair: rel,
+          detail: 'Date.now()/new Date() is forbidden — animations must be pure functions of t!',
+        });
+      }
+    }
     const auditStep = Number(arg('audit-step', 1));
     const report = await page.evaluate((step) => window.__auditTimeline({ step }), auditStep);
+    if (srcViolations.length) {
+      report.violations = [...srcViolations, ...(report.violations || [])];
+      report.violationCount = report.violations.length;
+      report.ok = false;
+    }
     await mkdir('stills', { recursive: true });
     await writeFile('stills/spatial-audit.json', JSON.stringify(report, null, 2));
     if (report.ok) {

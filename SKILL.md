@@ -28,6 +28,7 @@ Do **NOT** scan `src/` unless you are modifying engine code. Load only the refer
 | Configuring Alex MC POV hands (14 modes), characters, emotions, gestures, walking paths & POV camera rails | `references/04-cast-pov-camera.md` |
 | Syncing files to Instabox `rea-video`, running stills QA + determinism check, detached `nohup` MP4 renders & pulling outputs | `references/05-instabox-render-workflow.md` |
 | **Inventing brand-new custom locations, hero landmarks, props & textures** in strict Ligne Claire Studio style + self-critique visual QA loop | `references/06-authoring-custom-assets.md` |
+| **AI Studio Foundation, exact spatial clearance constants, anti-halu harness & Kit Evolution Protocol** (writing bespoke new 3D source code without laziness & upgrading the kit permanently) | `references/07-kit-evolution-and-foundation.md` |
 | **Setting up or running the 3-Agent English-Only Studio Pipeline** (`fact-story-researcher` → `vo-dialogue-director` → `pov3d-director-coder`) | `agents/README.md` + `agents/pipeline.config.json` |
 
 ---

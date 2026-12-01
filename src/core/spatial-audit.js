@@ -253,6 +253,10 @@ export function auditEpisodeTimeline({
   let prevRelZ = new Map();  // colliderName -> { minZ, maxZ, minX, maxX } relative to ego
   let audited = 0;
 
+  // Track beat-level motion for Anti-Static-VO check & scene-level Ligne Claire style audit
+  const beatMotion = new Map(); // beatId -> { beat, prevCam, prevFwd, camMove, camTurnRad, propMove, prevPropPos }
+  const styleAuditedEnvs = new Set();
+
   // Track which actors are hosted inside which non-player vehicles (if explicit)
   const sampleFrames = [];
   for (let f = 0; f < frames; f += Math.max(1, step)) sampleFrames.push(f);
@@ -285,6 +289,111 @@ export function auditEpisodeTimeline({
 
     if (env && !envCollidersMap.has(envKey)) {
       envCollidersMap.set(envKey, discoverEnvColliders(env, camera?.position?.clone()));
+    }
+    // 6. Ligne Claire Style-Consistency Audit (once per active environment!)
+    if (env?.group && !styleAuditedEnvs.has(envKey)) {
+      styleAuditedEnvs.add(envKey);
+      let pbrCount = 0;
+      let inkBoxCount = 0;
+      const pbrSamples = [];
+      const inkBoxSamples = [];
+      env.group.traverse((m) => {
+        if (!m.isMesh || !m.material) return;
+        const mats = Array.isArray(m.material) ? m.material : [m.material];
+        let hasNoInk = false;
+        let cur = m;
+        while (cur) {
+          if (cur.userData?.noInk === true) { hasNoInk = true; break; }
+          cur = cur.parent;
+        }
+        for (const mat of mats) {
+          if (!mat) continue;
+          const tname = mat.type || '';
+          if (
+            tname === 'MeshStandardMaterial' ||
+            tname === 'MeshPhysicalMaterial' ||
+            tname === 'MeshPhongMaterial' ||
+            tname === 'MeshLambertMaterial'
+          ) {
+            pbrCount++;
+            if (pbrSamples.length < 4) pbrSamples.push(`${m.name || m.userData?.inkGroup || 'mesh'}(${tname})`);
+          }
+          if (mat.transparent && (mat.opacity ?? 1) < 0.85 && !hasNoInk) {
+            inkBoxCount++;
+            if (inkBoxSamples.length < 4) inkBoxSamples.push(m.name || m.userData?.inkGroup || 'transparent_mesh');
+          }
+        }
+      });
+      if (pbrCount > 0) {
+        rawEvents.push({
+          type: 'FORBIDDEN_PBR_MATERIAL',
+          frame: f,
+          t,
+          beatId: beat.id,
+          pair: envKey,
+          detail: `${pbrCount} mesh(es) use non-Ligne-Claire PBR material (${pbrSamples.join(', ')}) — use toonMat(color, { steps: 2 }) or glowMat()!`,
+          severity: pbrCount,
+        });
+      }
+      if (inkBoxCount > 0) {
+        warnings.push({
+          type: 'TRANSPARENT_NO_INK_MISSING',
+          env: envKey,
+          count: inkBoxCount,
+          detail: `${inkBoxCount} transparent mesh(es) missing userData.noInk = true (${inkBoxSamples.join(', ')}) — may render black outline boxes`,
+        });
+      }
+    }
+
+    // 7. Per-Beat Motion Accumulator (Anti-Static-VO Gate)
+    if (beat?.id) {
+      const camFwdNow = new THREE.Vector3(0, 0, -1);
+      if (camera) camera.getWorldDirection(camFwdNow);
+      let bm = beatMotion.get(beat.id);
+      if (!bm) {
+        bm = {
+          beat,
+          dur: beatDur,
+          hasVoice: Array.isArray(beat.captions) && beat.captions.length > 0,
+          prevCam: camera ? camera.position.clone() : new THREE.Vector3(),
+          prevFwd: camFwdNow.clone(),
+          camMove: 0,
+          camTurnRad: 0,
+          propMove: 0,
+          actorMove: 0,
+          prevPropState: new Map(),
+          prevActorPos: new Map(),
+        };
+        beatMotion.set(beat.id, bm);
+      } else {
+        if (camera) {
+          bm.camMove += bm.prevCam.distanceTo(camera.position);
+          const dot = clamp(bm.prevFwd.dot(camFwdNow), -1, 1);
+          bm.camTurnRad += Math.acos(dot);
+          bm.prevCam.copy(camera.position);
+          bm.prevFwd.copy(camFwdNow);
+        }
+      }
+      for (const [pName, pObj] of Object.entries(env?.props || {})) {
+        if (!pObj || !pObj.visible) continue;
+        const curKey = [pObj.position.x, pObj.position.y, pObj.position.z, pObj.rotation.x, pObj.rotation.y, pObj.rotation.z];
+        const prevKey = bm.prevPropState.get(pName);
+        if (prevKey) {
+          const dp = Math.hypot(curKey[0] - prevKey[0], curKey[1] - prevKey[1], curKey[2] - prevKey[2]);
+          const dr = Math.hypot(curKey[3] - prevKey[3], curKey[4] - prevKey[4], curKey[5] - prevKey[5]);
+          bm.propMove += dp + dr * 0.5;
+        }
+        bm.prevPropState.set(pName, curKey);
+      }
+      if (stage.actors instanceof Map) {
+        for (const [aId, aEntry] of stage.actors.entries()) {
+          const rt = aEntry?.ch?.root || aEntry?.char?.root;
+          if (!rt || !rt.visible) continue;
+          const prevA = bm.prevActorPos.get(aId);
+          if (prevA) bm.actorMove += prevA.distanceTo(rt.position);
+          bm.prevActorPos.set(aId, rt.position.clone());
+        }
+      }
     }
     const colliders = envCollidersMap.get(envKey) || [];
     const camPos = camera ? camera.position.clone() : new THREE.Vector3();
@@ -496,6 +605,46 @@ export function auditEpisodeTimeline({
     prevBeatId = beat.id;
     prevCamPos = camPos;
     prevBoxes = currBoxes;
+  }
+
+  // Finalize Check 7 (Anti-Static-VO Beats) & Check 8 (Caption Readability Hygiene)
+  for (const [beatId, bm] of beatMotion.entries()) {
+    const camTurnDeg = (bm.camTurnRad * 180) / Math.PI;
+    if (bm.hasVoice && bm.dur >= 2.0 && !bm.beat.choiceUI && !bm.beat.titleCard) {
+      if (bm.camMove < 0.025 && camTurnDeg < 1.2 && bm.propMove < 0.02 && bm.actorMove < 0.04) {
+        rawEvents.push({
+          type: 'STATIC_VO_BEAT',
+          frame: Math.round((bm.beat.start ?? 0) * fps),
+          t: bm.beat.start ?? 0,
+          beatId,
+          pair: beatId,
+          detail: `Spoken beat (${bm.dur.toFixed(1)}s) is frozen! camMove=${bm.camMove.toFixed(3)}m, camTurn=${camTurnDeg.toFixed(1)}°, propMove=${bm.propMove.toFixed(3)} — animate camera/props/actors!`,
+          severity: bm.dur,
+        });
+      }
+    }
+    for (const cue of bm.beat.captions || []) {
+      const txt = String(cue.text || '');
+      const clean = txt.replace(/\*/g, '').trim();
+      const words = clean ? clean.split(/\s+/).length : 0;
+      if (clean.length > 72 || words > 12) {
+        rawEvents.push({
+          type: 'CAPTION_OVERFLOW',
+          frame: Math.round(((bm.beat.start ?? 0) + (cue.start ?? 0)) * fps),
+          t: (bm.beat.start ?? 0) + (cue.start ?? 0),
+          beatId,
+          pair: beatId,
+          detail: `Caption cue too long for 9:16 mobile frame (${words} words / ${clean.length} chars): "${clean.slice(0, 52)}..."`,
+          severity: clean.length,
+        });
+      } else if (clean.length > 52 || txt.includes('—')) {
+        warnings.push({
+          type: 'CAPTION_HYGIENE',
+          beatId,
+          detail: `Consider tightening caption (${words}w/${clean.length}c or em-dash): "${clean}"`,
+        });
+      }
+    }
   }
 
   // Merge consecutive frame events with the same (type, pair, beatId) into clean intervals

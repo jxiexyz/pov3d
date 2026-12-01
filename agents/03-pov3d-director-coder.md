@@ -16,6 +16,7 @@ references_to_read:
   - references/04-cast-pov-camera.md
   - references/05-instabox-render-workflow.md
   - references/06-authoring-custom-assets.md
+  - references/07-kit-evolution-and-foundation.md
 outputs:
   - episodes/<slug>/scene.js              # Whenever a custom 4-Layer world or hero landmark is built
   - episodes/<slug>/episode.js
@@ -110,3 +111,9 @@ You are **Agent 3** — the lead technical director & engineer of the **POV3D St
 2. Wait cleanly using timer checks until `/tmp/pov3d_render.done` reads `OK`.
 3. If `episodes/<slug>/voice.mp3` exists and you want studio sidechain voice ducking over `out/<slug>-sfx.wav`, run an FFmpeg `-c:v copy` remux with `sidechaincompress` + `alimiter` on Instabox, verify `ffprobe` (duration, 24fps, audio stream, zero black frames), and check loudness (`volumedetect`).
 4. Pull the finished video to `./out/<slug>.mp4` and deliver a concise summary to the user!
+
+### Step 4 — Kit Self-Upgrade ("Leave the Kit Smarter Than You Found It")
+Whenever this episode required writing a **new reusable 3D builder** (cockpit, interior, vehicle, mechanism, canvas texture), a **new trajectory/physics helper**, or uncovered a **new visual/collision bug class**, follow `references/07-kit-evolution-and-foundation.md` §4:
+1. Promote the reusable builder cleanly into `src/world/` (exported via `src/index.js`) with zero circular imports and 100% deterministic pure functions.
+2. If you caught a new failure class in Visual QA that code could detect automatically, add the check into `src/core/spatial-audit.js` so no future agent can ever repeat it.
+3. Update `references/` and verify `bash make.sh <slug> audit` passes on both the new episode and existing reference episodes before committing!
