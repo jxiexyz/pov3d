@@ -80,12 +80,13 @@ You are **Agent 3** — the lead technical director & engineer of the **POV3D St
 5. **Self-Improve:** If ANY defect is spotted, fix the code locally, re-push to Instabox, and re-run stills QA until every beat looks studio-grade!
 
 ### Step 3 — Detached Full MP4 Render + FFmpeg Final Mastering (Instabox)
-1. Launch **detached (`nohup`)** full render on Instabox so HTTP/2 stream resets can never kill it (`540x960` for fast review, `720x1280` or `1080x1920` for final publish):
+1. **ANTI-BURIK RULE:** **NEVER** patch `PostPipeline` to disable MSAA or supersampling (`fastCpu` hacks are strictly forbidden — they destroy Ligne Claire ink outlines and blur center textures!). Render at **`720x1280`** minimum (or **`1080x1920`** for final publish).
+2. Launch **detached (`nohup`)** full render on Instabox so HTTP/2 stream resets can never kill it:
    ```bash
    instabox exec rea-video -- bash -c '
      cd /data/home/pov3d
      rm -f /tmp/pov3d_render.log /tmp/pov3d_render.done
-     nohup bash -c "bash make.sh <slug> full <frames> 24 <WxH> && echo OK > /tmp/pov3d_render.done || echo FAIL > /tmp/pov3d_render.done" </dev/null >/tmp/pov3d_render.log 2>&1 &
+     nohup bash -c "bash make.sh <slug> full <frames> 24 720x1280 && echo OK > /tmp/pov3d_render.done || echo FAIL > /tmp/pov3d_render.done" </dev/null >/tmp/pov3d_render.log 2>&1 &
    '
    ```
 2. Wait cleanly using timer checks until `/tmp/pov3d_render.done` reads `OK`.

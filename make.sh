@@ -82,7 +82,7 @@ if [ "$MODE" = "full" ]; then
       -i "$SFX_WAV" \
       -filter_complex "[1:a]aresample=44100,volume=1.08[vo];[2:a]aresample=44100,volume=0.88[sfx];[vo][sfx]amix=inputs=2:duration=first:normalize=0:dropout_transition=2,alimiter=limit=0.95[aout]" \
       -map 0:v:0 -map "[aout]" \
-      -c:v libx264 -profile:v main -preset slow -crf 17 -pix_fmt yuv420p \
+      -c:v libx264 -profile:v high -preset slow -crf 15 -pix_fmt yuv420p \
       -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
       -c:a aac -b:a 192k -shortest \
       -movflags +faststart "$OUT_MP4"
@@ -90,7 +90,7 @@ if [ "$MODE" = "full" ]; then
     ffmpeg -y -v error \
       -framerate "$FPS" -i "$FRAME_PATTERN" \
       -i "$SFX_WAV" \
-      -c:v libx264 -profile:v main -preset slow -crf 17 -pix_fmt yuv420p \
+      -c:v libx264 -profile:v high -preset slow -crf 15 -pix_fmt yuv420p \
       -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
       -c:a aac -b:a 160k -shortest \
       -movflags +faststart "$OUT_MP4"

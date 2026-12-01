@@ -83,10 +83,15 @@ export class UniversalStage {
     this.world = episode.world || {};
     this.duration = Number(episode.duration || 30);
 
-    // Mandatory POV convex fisheye + crisp Ligne Claire ink outlines
-    this.baseFov = episode.fov ?? 124;
-    const rawFish = episode.post?.fisheye ?? 1.46;
+    // Mandatory POV convex fisheye + crisp Ligne Claire ink outlines (v3 Anti-Burik optical curve):
+    // Remap legacy extreme FOVs (115–132°) cleanly to ~98° so framing matches previous episodes
+    // while cutting fisheye center magnification from 3.48x -> 1.81x (3.7x sharper center pixels!).
+    const rawFish = episode.post?.fisheye ?? 1.44;
     this.fisheye = Math.max(0.35, rawFish);
+    const rawFov = episode.fov ?? 98;
+    this.baseFov = rawFov > 110 && this.fisheye >= 1.0
+      ? Math.round(92 + (rawFov - 110) * 0.42)
+      : rawFov;
 
     const inkCfg = episode.post?.ink;
     this.ink = inkCfg === false

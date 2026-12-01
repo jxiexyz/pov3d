@@ -27,7 +27,8 @@ function shade(color, amt) {
 function canvasTex(key, w, h, draw, { repeat = [1, 1], nearest = false } = {}) {
   const k = `${key}|${repeat.join('x')}`;
   if (cache.has(k)) return cache.get(k);
-  const scale = Math.max(1, Math.min(2, Math.floor(1024 / Math.max(w, h))));
+  // Up to 3x supersampled crisp Ligne Claire textures (2048px ceiling) so close-up signs & facades stay razor-sharp
+  const scale = Math.max(1, Math.min(3, Math.floor(2048 / Math.max(w, h))));
   const canvas = document.createElement('canvas');
   canvas.width = w * scale;
   canvas.height = h * scale;
@@ -47,6 +48,10 @@ function canvasTex(key, w, h, draw, { repeat = [1, 1], nearest = false } = {}) {
   if (nearest) {
     tex.minFilter = THREE.NearestFilter;
     tex.magFilter = THREE.NearestFilter;
+  } else {
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
   }
   tex.needsUpdate = true;
   cache.set(k, tex);

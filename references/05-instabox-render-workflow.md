@@ -52,14 +52,17 @@ Verify BOTH before proceeding to full MP4:
 
 ## 5. Pass 2 — Detached Full MP4 Render (`nohup`, Stream-Safe!)
 
-> **IMPORTANT:** Do NOT keep a long `instabox exec` stream open for multi-minute MP4 renders (HTTP/2 streams can reset mid-render and kill foreground jobs). Always launch **detached with `nohup`**!
+> **ANTI-BURIK HARD RULE:** **NEVER** disable MSAA (`samples`), **NEVER** lower `supersample` / `inkSupersample` below defaults, and **NEVER** patch a `fastCpu` shortcut! Disabling supersampling under convex fisheye causes severe center blur ("burik") and jagged staircase black ink outlines.
+> Use **`720x1280`** as the minimum standard render resolution (or **`1080x1920`** for final publish).
+>
+> **STREAM SAFETY:** Do NOT keep a long `instabox exec` stream open for multi-minute MP4 renders (HTTP/2 streams can reset mid-render and kill foreground jobs). Always launch **detached with `nohup`**!
 
 ```bash
-# Launch detached render (540x960 fast preview ~4-5m for 15s; 720x1280 / 1080x1920 for HD final)
+# Launch detached HD render (720x1280 standard, 1080x1920 publish)
 instabox exec rea-video -- bash -c '
   cd /data/home/pov3d
   rm -f /tmp/pov3d_render.log /tmp/pov3d_render.done
-  nohup bash -c "bash make.sh <slug> full <frames> 24 540x960 && echo OK > /tmp/pov3d_render.done || echo FAIL > /tmp/pov3d_render.done" </dev/null >/tmp/pov3d_render.log 2>&1 &
+  nohup bash -c "bash make.sh <slug> full <frames> 24 720x1280 && echo OK > /tmp/pov3d_render.done || echo FAIL > /tmp/pov3d_render.done" </dev/null >/tmp/pov3d_render.log 2>&1 &
 '
 ```
 
