@@ -118,11 +118,26 @@ If you create a high-quality reusable prop or environment that future stories wi
 2. Register the environment in `src/world/environments.js` (or as a blueprint in `src/world/scene-kit-template.js`).
 3. Update `references/02-scene-kit-4layer.md` or `references/03-environments-sky-weather.md` AND mirror to `/home/yaelah/.gemini/config/skills/pov3d/` so future sessions immediately know the new asset exists!
 
-## 4. Self-Improvement Visual Audit Loop (Before Full MP4)
+## 4. Self-Improvement Visual Audit Loop (10-Point Zero-Clipping Gate Before Full MP4)
 
-After every Instabox stills render (`stills/contact-sheet.png`), audit all 5 items and refine before rendering `full`:
+After every stills render (`stills/contact-sheet.png` AND `stills/motion-check.png`), audit ALL 10 items pixel-by-pixel and refine BEFORE rendering `full`:
 1. **Horizon Check:** Is there empty void or flat stripes? Add `mountains` / `skyline` / `treeline` / `mistBank`.
-2. **Ground Check:** Does the floor look like a flat pancake? Add `sculptedTerrain`, `windingPath`, puddles, pavers, or `groundShadow`.
-3. **Silhouette Check:** Any bare primitive boxes/cones? Break silhouettes with eaves, frames, railings, foliage clusters, or clutter.
-4. **Value & Readability Check:** Can the viewer immediately separate foreground POV hands → midground actor/landmark → far horizon? Adjust practical light intensity, fog `[near, far]`, or mist ribbon opacity.
-5. **Determinism & Clean Ink Check:** Confirm `DETERMINISM OK` and zero black boxes on transparent FX (`noInk: true`).
+2. **Ground Check:** Does the floor look like a flat pancake? Add `sculptedTerrain`, `windingPath`, puddles, pavers, quilted floor textures, or `groundShadow`.
+3. **Silhouette & Anti-Primitive Check:** Any bare primitive boxes/cones (especially hands, steering wheels, seats, vehicles)? Replace with multi-part sculpted geometry (`VEHICLE_KIT.buildAlexSteeringHand`, `buildRacingBucketSeat`, eaves, frames, railings, clutter).
+4. **Zero-Clipping / Penetration Check (CRITICAL!):** Inspect EVERY actor's arms, hands, shoulders, and head against seats, bolsters, dashboards, steering wheels, and door sills across ALL beats (including swerves/gestures). Zero limbs or props may intersect!
+5. **Closed Architecture Check:** Do vehicle roofs, headers, A/B pillars, rear bulkheads, or room ceilings have accidental open gaps showing sky? Seal every enclosure cleanly!
+6. **Clean Glass / No Floating HUD Check:** Are vehicle gauges recessed inside the dashboard binnacle & center console (NOT floating cartoon boxes blocking the windshield)?
+7. **Unified Physical Velocity Check (`motion-check.png`):** In moving-vehicle scenes, do road stripes, guardrails, street lamps, trees, and hero overhead signs all move at the EXACT same 1:1 physical speed via `VEHICLE_KIT.makeUnifiedSpeedOdometer`?
+8. **Seated Posture & Non-Blank Close-Up Check:** Are seated passengers facing forward in their seats with only their head turned (`look: 'camera'`), surrounded by rich cabin/foreground details (no murky blank voids)?
+9. **Value & Readability Check:** Can the viewer immediately separate foreground POV hands → midground actor/landmark → far horizon? Adjust practical light intensity, cabin fill lights, fog `[near, far]`, or mist opacity.
+10. **Determinism & Clean Ink Check:** Confirm `DETERMINISM OK (bit-identical A/B + mid-after-last)` and zero black boxes on transparent FX (`noInk: true`).
+
+---
+
+## 5. Vehicle Interiors & High-Speed Treadmill Worlds (`src/world/vehicle-cockpit-kit.js`)
+
+For any car, supercar, truck, train, or chase POV scene, ALWAYS import `VEHICLE_KIT` and study `episodes/autobahn-300-liability-trap/scene.js`:
+- `box()` and `cyl()` in `src/world/props.js` now natively support `{ x, y, z, rx, ry, rz }` so sub-parts never accidentally spawn at `x=0, z=0`.
+- Use **`buildAlexSteeringHand(-1/+1)`** for 5-finger articulated Alex MC hands gripping a steering rim (with canonical wristwatch + downward-sweeping bomber sleeves).
+- Use **`buildRacingBucketSeat(xCenter, zHip, { includeHarness: true })`** calibrated to `toon-character.js` `pose: 'sit'` (`hips.y = 0.48`, backrest strictly behind arm swing at `zHip + 0.27`).
+- Use **`makeUnifiedSpeedOdometer(segments)`** so every stationary world element (road UV, lamps, trees, AND hero overhead highway signs) moves at exact locked physical velocity `v(t)` with 100% bit-identical random-frame determinism!

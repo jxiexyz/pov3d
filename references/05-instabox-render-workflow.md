@@ -80,3 +80,22 @@ instabox exec rea-video -- bash -c '
 ```bash
 instabox pull rea-video /data/home/pov3d/out/<slug>.mp4 ./out/<slug>.mp4
 ```
+
+---
+
+## 6. Fast GPU Option — Google Colab NVIDIA Tesla T4 (`1080x1920` Pure v3 Anti-Burik HD!)
+
+For **FULL `1080x1920`** v3 Anti-Burik HD renders (`supersample: 2.05`, `inkSupersample: 2.50`, `4x MSAA`, `CRF 15`), CPU SwiftShader takes hours, whereas **Google Colab NVIDIA Tesla T4** renders **~72–78 frames/min (~15× faster -> ~20 min for 1,642 frames)** with **ZERO quality compromise** using `render/colab-t4-render.py` + `POV3D_GPU=1`!
+
+### Why `render/colab-t4-render.py` Works (Colab Hardware WebGL Breakthrough)
+Default headless Chromium on Colab falls back to Mesa `llvmpipe`/SwiftShader unless NVIDIA's EGL ICD is explicitly registered:
+- Writes `/usr/share/glvnd/egl_vendor.d/10_nvidia.json` → `/usr/lib64-nvidia/libEGL_nvidia.so.0` + `ldconfig`
+- Exports `POV3D_GPU=1` (activates `--disable-gpu-sandbox --use-gl=angle --use-angle=gl-egl --enable-webgl --ignore-gpu-blocklist` in `render/capture.mjs`) + `LD_LIBRARY_PATH=/usr/lib64-nvidia` + `__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json`
+- Verifies `VERIFIED_WEBGL_RENDERER: ANGLE (NVIDIA Corporation, Tesla T4/PCIe/SSE2, OpenGL ES 3.2)` before capturing frames!
+
+### Anti-Timeout + Anti-Idle-Reap Launch Pattern (via `google-colab-cli`)
+- **NEVER** hold a single blocking `colab exec` open for 30+ minutes (can hit CLI/bridge `1800000ms` timeout).
+- **NEVER** leave a detached Colab render unpinged for >10 minutes (Colab Free's idle-reaper terminates idle kernels).
+- **GOLD PATTERN:** Spawn `render/colab-t4-render.py` detached (`start_new_session=True`, logging to `/content/render.log` & writing `/content/render.done`), then ping `colab exec -s pov3d` every **4 minutes** (a 2-second tail check) to keep the kernel alive until `/content/render.done` reads `OK`!
+- **ALWAYS** run `colab stop -s pov3d` immediately after pulling/delivering the final MP4 to preserve GPU quota.
+- **NEVER** run `killall node` inside Colab (kills Colab's own Node proxy); kill only `pkill -9 -f capture.mjs`.

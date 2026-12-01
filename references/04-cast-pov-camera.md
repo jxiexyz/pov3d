@@ -78,3 +78,17 @@ Hidden by default (`defaultPov: 'none'`). Enable per beat only when the shot cal
 - **Multi-keyframe rail:** `cam: { keys: [{ t: 0, pos, look }, { t: 0.4, look: 'actor:maya', ease: 'outBack' }, { t: 1, look: 'gapura' }] }`.
 - **Smart `look` targets:** `[x, y, z]`, `'actor:<id>'`, `'actor:<id>:chest'`, `'actor:<id>:feet'`, or any environment anchor name (`'gapura'`, `'signpost'`, `'table'`, `'crosswalk'`).
 - **Camera feel:** `walk: 'walk' | 'run'` (adds realistic stride bob), `handheld: 0.4` (organic fBm sway), `shake: 0.35` (damped impact tremor).
+- **Anti-Overshoot Guard:** `UniversalStage` automatically disables Catmull-Rom `look` spline overshoot when a beat mixes close-interior (`<2m`) and far-horizon (`>6m`) look targets (you can also explicitly pass `smooth: false`).
+
+## 5. Seated Characters & Vehicle Cockpit Framing Laws (Zero-Clipping!)
+
+1. **Exact `pose: 'sit'` Geometry (`src/characters/toon-character.js`):**
+   - `hips.position.y = 0.48`, thighs extend forward along `facing` (`~0.42m`), head sits around `y = 1.15`.
+   - Always place driver and passenger **side-by-side at matching `z`** (`zHip ≈ +0.04..+0.08`), with the driver's own seat strictly behind the POV camera (`zHip >= cam.z + 0.14`) so the headrest never blocks the lens!
+2. **Never Rotate Seated Passengers Sideways (`facing: 'camera'`):**
+   - Setting `facing: 'camera'` inside a car swings the passenger's thighs sideways across the center console!
+   - Keep passengers facing forward (`facing: -162` to `180`, aligned with the seat) and use independent **`look: 'camera'`** so only their **head & eyes** turn naturally toward Alex.
+3. **Seat Backrest & Arm Clearance:**
+   - Use `VEHICLE_KIT.buildRacingBucketSeat(xCenter, zHip, { includeHarness: true })` from `src/world/vehicle-cockpit-kit.js`. It places the seat pan top at `y = 0.39` (strictly below `hips.y = 0.48`) and backrest + flush side bolsters strictly behind the actor's shoulder/arm swing envelope (`zHip + 0.27`) — guaranteeing zero arm-through-bolster penetration.
+4. **Articulated 5-Finger Steering Hands:**
+   - Use `VEHICLE_KIT.buildAlexSteeringHand(-1/+1)` on rotating steering wheels (never single primitive boxes!). Its `+0.52 rad` downward sleeve angle sweeps Alex's canonical bomber sleeves cleanly to the lower frame corners so they never block passenger pans.

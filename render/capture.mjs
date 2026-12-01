@@ -28,13 +28,24 @@ const chromePath = [
 
 const url = `${base}/render/index.html?episode=${encodeURIComponent(episode)}${framesArg ? `&frames=${framesArg}` : ''}&fps=${fps}&w=${width}&h=${height}`;
 
-const launchArgs = [
-  '--no-sandbox',
-  '--disable-dev-shm-usage',
-  '--use-angle=swiftshader',
-  '--enable-unsafe-swiftshader',
-  '--disable-gpu',
-];
+const useGpu = process.env.POV3D_GPU === '1' || process.env.POV3D_GPU === 'true';
+const launchArgs = useGpu
+  ? [
+      '--no-sandbox',
+      '--disable-gpu-sandbox',
+      '--disable-dev-shm-usage',
+      '--use-gl=angle',
+      '--use-angle=gl-egl',
+      '--enable-webgl',
+      '--ignore-gpu-blocklist',
+    ]
+  : [
+      '--no-sandbox',
+      '--disable-dev-shm-usage',
+      '--use-angle=swiftshader',
+      '--enable-unsafe-swiftshader',
+      '--disable-gpu',
+    ];
 
 async function openReadyBrowser() {
   const browser = await chromium.launch({ executablePath: chromePath, headless: true, args: launchArgs });
@@ -62,7 +73,7 @@ try {
       return outPath;
     }
     const outPath = `${folder}/f${label}.png`;
-    await p.screenshot({ path: outPath });
+    await p.screenshot({ path: outPath, timeout: 180000 });
     return outPath;
   }
 

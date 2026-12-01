@@ -28,30 +28,43 @@ export function glowMat(color, intensity = 1) {
   return new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
 }
 
-export function box(w, h, d, color, { ol = 0.012, map = null, y = null, cast = false, inkGroup = null } = {}) {
+export function box(w, h, d, color, { ol = 0.012, map = null, x = null, y = null, z = null, rx = 0, ry = 0, rz = 0, cast = false, inkGroup = null } = {}) {
   const m = map ? toonMat(color, { map, steps: 2 }) : (color instanceof THREE.Material ? color : mat(color));
   const mesh = outlinedMesh(new THREE.BoxGeometry(w, h, d), m, { outline: ol, outlineColor: INK, castShadow: cast, receiveShadow: false, inkGroup });
+  if (x != null) mesh.position.x = x;
   mesh.position.y = y ?? h / 2;
+  if (z != null) mesh.position.z = z;
+  if (rx || ry || rz) mesh.rotation.set(rx, ry, rz);
   return mesh;
 }
 
-export function cyl(rTop, rBot, h, color, { ol = 0.012, seg = 16, y = null, inkGroup = null } = {}) {
+export function cyl(rTop, rBot, h, color, { ol = 0.012, seg = 16, x = null, y = null, z = null, rx = 0, ry = 0, rz = 0, inkGroup = null } = {}) {
   const m = color instanceof THREE.Material ? color : mat(color);
   const mesh = outlinedMesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), m, { outline: ol, outlineColor: INK, castShadow: false, receiveShadow: false, inkGroup });
+  if (x != null) mesh.position.x = x;
   mesh.position.y = y ?? h / 2;
+  if (z != null) mesh.position.z = z;
+  if (rx || ry || rz) mesh.rotation.set(rx, ry, rz);
   return mesh;
 }
 
-export function sphere(r, color, { ol = 0.012, seg = 16, scale = null, inkGroup = null } = {}) {
+export function sphere(r, color, { ol = 0.012, seg = 16, x = null, y = null, z = null, scale = null, inkGroup = null } = {}) {
   const m = color instanceof THREE.Material ? color : mat(color);
   const mesh = outlinedMesh(new THREE.SphereGeometry(r, seg, Math.max(10, Math.round(seg * 0.75))), m, { outline: ol, outlineColor: INK, castShadow: false, receiveShadow: false, inkGroup });
+  if (x != null) mesh.position.x = x;
+  if (y != null) mesh.position.y = y;
+  if (z != null) mesh.position.z = z;
   if (scale) mesh.scale.set(...scale);
   return mesh;
 }
 
-export function plane(w, h, material, { inkGroup = null, noInk = false } = {}) {
+export function plane(w, h, material, { x = null, y = null, z = null, rx = 0, ry = 0, rz = 0, inkGroup = null, noInk = false } = {}) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
   mesh.receiveShadow = false;
+  if (x != null) mesh.position.x = x;
+  if (y != null) mesh.position.y = y;
+  if (z != null) mesh.position.z = z;
+  if (rx || ry || rz) mesh.rotation.set(rx, ry, rz);
   if (inkGroup != null) mesh.userData.inkGroup = inkGroup;
   if (noInk) mesh.userData.noInk = true;
   return mesh;

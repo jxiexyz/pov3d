@@ -1,0 +1,168 @@
+{
+  "slug": "autobahn-300-liability-trap",
+  "language": "en-US",
+  "title": "300 km/h on the Autobahn Has a Hidden Catch",
+  "targetDurationSec": 52,
+  "genre": "action",
+  "factCore": {
+    "topic": "The German Autobahn 130 km/h Advisory Speed Liability Rule (Richtgeschwindigkeit)",
+    "verifiedFact": "On unrestricted sections of the German Autobahn, exceeding the 130 km/h (81 mph) advisory speed limit (Richtgeschwindigkeit) is legal and carries no speeding fine. However, under landmark German Federal Court of Justice (Bundesgerichtshof) precedent (VI ZR 62/91, March 17, 1992) and Section 17(3) of the German Road Traffic Act (StVG), driving substantially faster than 130 km/h increases a vehicle's inherent operating risk (Betriebsgefahr) and strips away the 'unavoidable event' defense. Even if another driver carelessly cuts into your lane and causes a crash, German courts routinely assign you 20% to 30% partial liability unless you can prove the crash would have been equally unavoidable and severe at 130 km/h.",
+    "whySurprising": "Most drivers believe an unrestricted German Autobahn means zero speed accountability if another driver makes a reckless lane change. In reality, going 250 to 300 km/h quietly puts 20% to 30% of the crash bill on your own shoulders even when you broke zero traffic laws.",
+    "sources": [
+      "Bundesgerichtshof (BGH), Judgment of March 17, 1992, Case No. VI ZR 62/91 (BGHZ 117, 337-345)",
+      "German Road Traffic Act (Strassenverkehrsgesetz, StVG), Sections 7 and 17(3)",
+      "German Autobahn Advisory Speed Ordinance (Autobahn-Richtgeschwindigkeits-Verordnung)",
+      "ADAC (Allgemeiner Deutscher Automobil-Club) Traffic Law Guidance on Richtgeschwindigkeit 130 km/h (adac.de)"
+    ]
+  },
+  "foreshadowingClue": {
+    "plantAtSec": 11,
+    "visualDetail": "A glowing blue square 130 highway sign flashes overhead on a steel gantry while a matching blue '130 ADV' badge pings on the sports car's windshield HUD.",
+    "payoffAtSec": 38,
+    "payoffReveal": "Autobahnpolizei Officer Weber points directly back at the glowing blue 130 gantry sign and reveals that crossing 130 km/h voids your 'unavoidable crash' defense in German court, leaving you with 20% to 30% partial fault even when someone cuts you off."
+  },
+  "setting": {
+    "locationSummary": "Inside the carbon-fiber cockpit of a German GT sports car streaking down an unrestricted stretch of the twilight Autobahn A5 near Frankfurt, with multi-lane traffic, steel highway gantries, and pine-lined shoulders rushing past.",
+    "recommendedEnvOrCustom": "custom 4-layer sceneKit: twilight German Autobahn sports-car cockpit with multi-lane road corridor, overhead gantries, passing traffic, and distant city horizon",
+    "timeOfDay": "twilight",
+    "weather": "clear",
+    "keyLandmarks": [
+      "Carbon-fiber sports car cockpit with flat-bottom Alcantara steering wheel, aluminum paddle shifters, glowing redline tachometer, and digital 302 km/h speedometer cluster",
+      "Windshield heads-up display (HUD) projecting speed telemetry and a blue '130 ADV' warning badge",
+      "Multi-lane twilight Autobahn A5 asphalt with streaking white dashed lane lines, amber cat-eye reflectors, and steel W-beam guardrails",
+      "Steel overhead highway gantries lit by amber sodium lamps holding the white-and-black unrestricted Zeichen 282 sign and the glowing blue square 130 Richtgeschwindigkeit sign",
+      "Rushing traffic including freight trucks in the right lane and a boxy silver hatchback drifting into the fast lane with blinding headlight flashes and streaking red taillights",
+      "Distant twilight pine tree silhouettes, wind turbines, and warm orange-violet Frankfurt skyline glow",
+      "Silver-and-blue Autobahnpolizei patrol cruiser pulling alongside with a pulsing blue-and-white LED roof lightbar"
+    ]
+  },
+  "cast": [
+    {
+      "id": "alex",
+      "name": "Alex",
+      "role": "POV Sports Car Driver",
+      "personality": "Focused, adrenaline-charged, sharp-eyed under pressure",
+      "visualCue": "First-person hands gripping the Alcantara steering wheel in canonical charcoal-navy jacket sleeves with amber-orange and cream stripe piping plus sky-blue wristwatch"
+    },
+    {
+      "id": "lukas",
+      "name": "Lukas",
+      "role": "Thrill-Seeking Co-Pilot Friend",
+      "personality": "Overconfident, loud, convinced unrestricted means zero legal risk",
+      "visualCue": "Seated in the adjacent carbon bucket seat wearing a bright scarlet-red motorsport windbreaker with crisp white collar piping, dark tousled hair, tinted rectangular driving glasses, and silver chronograph"
+    },
+    {
+      "id": "officer_weber",
+      "name": "Officer Weber",
+      "role": "German Autobahnpolizei Patrol Officer",
+      "personality": "Calm, razor-sharp, dryly factual",
+      "visualCue": "Leaning toward the rolled-down passenger window from the adjacent patrol car in a neon-yellow high-visibility Autobahn tactical vest over a dark navy uniform and peaked patrol cap"
+    }
+  ],
+  "beats": [
+    {
+      "id": "beat_01_hook",
+      "phase": "hook",
+      "approxSec": 4,
+      "action": "In media res inside the trembling carbon-fiber cockpit: Alex grips the Alcantara wheel with both hands as the digital cluster rockets past 294 km/h and overhead gantry lights streak into bright orange bars.",
+      "spokenIntent": "Two ninety-four on a public highway, and nobody is braking.",
+      "speaker": "alex",
+      "emotion": "intense",
+      "visualFocus": "POV hands on steering wheel, glowing 294 km/h speedometer cluster, rushing white lane stripes through the windshield",
+      "sfxCue": "Twin-turbo flat-six roar at high RPM, howling wind rush, rhythmic gantry whooshes"
+    },
+    {
+      "id": "beat_02_setup_unrestricted",
+      "phase": "setup",
+      "approxSec": 6,
+      "action": "Alex glances right as Lukas grins wildly and points upward through the windshield at a white-and-black slashed 'End of All Restrictions' gantry sign flying overhead.",
+      "spokenIntent": "Zero speed limit! If anybody pulls in front of us, it is a hundred percent on them!",
+      "speaker": "lukas",
+      "emotion": "excited",
+      "visualFocus": "Lukas pointing up toward the white-and-black Zeichen 282 unrestricted highway sign above the fast lane",
+      "sfxCue": "Doppler overhead sign whoosh, crisp exhaust upshift crackle"
+    },
+    {
+      "id": "beat_03_clue_plant",
+      "phase": "setup",
+      "approxSec": 5,
+      "action": "A glowing blue square '130' sign flashes on the next steel gantry while a small blue '130 ADV' chime lights up on the windshield HUD. Alex flicks eyes to it, and Lukas waves it away.",
+      "spokenIntent": "Wait, why did the dash chime 130? Relax, Alex, that blue sign is just a polite suggestion.",
+      "speaker": "alex",
+      "emotion": "curious",
+      "visualFocus": "Glowing blue square 130 gantry sign reflected on the windshield alongside the pulsing blue '130 ADV' HUD badge",
+      "sfxCue": "Soft electronic HUD chime over deep engine hum"
+    },
+    {
+      "id": "beat_04_escalation_302",
+      "phase": "escalation",
+      "approxSec": 6,
+      "action": "Alex pulls the right aluminum paddle shifter, pins the throttle, and watches the tach flash bright amber-red as the digital cluster surges past 302 km/h.",
+      "spokenIntent": "Three hundred two kilometers per hour. At this speed, we cross a football field every second.",
+      "speaker": "alex",
+      "emotion": "tense",
+      "visualFocus": "Right glove tapping paddle shifter, redline shift lights pulsing, speedometer ticking 299, 300, 302 km/h",
+      "sfxCue": "Sharp gear snap, rising turbo whine, compressed wind buffet"
+    },
+    {
+      "id": "beat_05_near_miss",
+      "phase": "escalation",
+      "approxSec": 7,
+      "action": "Suddenly, a boxy silver hatchback drifts out from behind a freight truck straight into the fast lane with no blinker. Alex slams the carbon-ceramic brakes and flashes high beams as the cockpit nose-dives.",
+      "spokenIntent": "Watch out! He did not even signal! Brake, brake, brake!",
+      "speaker": "lukas",
+      "emotion": "panicked",
+      "visualFocus": "Silver hatchback filling the windshield with flaring brake glow, wheel shuddering in Alex's hands, sparks and heat shimmer",
+      "sfxCue": "Violent ABS chatter, screeching tires, piercing double high-beam click and horn blast"
+    },
+    {
+      "id": "beat_06_polizei_pullup",
+      "phase": "escalation",
+      "approxSec": 5,
+      "action": "Alex threads the inner shoulder margin with inches to spare, then drops speed as pulsing blue-and-white strobes light up the cockpit mirrors and a silver-blue Autobahnpolizei cruiser rolls alongside.",
+      "spokenIntent": "Missed him by inches. And great, Polizei right next to us.",
+      "speaker": "alex",
+      "emotion": "nervous",
+      "visualFocus": "Blue-and-white strobe reflections washing over Alex's sky-blue wristwatch and Lukas's panicked face as the patrol car aligns beside the window",
+      "sfxCue": "Fading tire squeal, low German police siren chirp, electric window motor whirring down"
+    },
+    {
+      "id": "beat_07_twist_liability",
+      "phase": "twist",
+      "approxSec": 8,
+      "action": "The passenger window drops. Officer Weber leans out from the patrol car in a neon-yellow Autobahn vest, raises two fingers calmly, and drops the legal bombshell over the wind.",
+      "spokenIntent": "Relax, zero speeding ticket. Three hundred two is legal here. But if you had hit him, German courts still stick you with up to thirty percent fault.",
+      "speaker": "officer_weber",
+      "emotion": "serious",
+      "visualFocus": "Officer Weber framed in the passenger window against twilight pine silhouettes and flashing blue roof beacons",
+      "sfxCue": "Steady Autobahn wind rush, crisp authoritative voice, distant passing truck whoosh"
+    },
+    {
+      "id": "beat_08_clue_payoff",
+      "phase": "twist",
+      "approxSec": 6,
+      "action": "Officer Weber points directly up toward the glowing blue '130' gantry sign behind them while tapping the patrol door, then Alex looks back at the '130 ADV' badge still glowing on the HUD.",
+      "spokenIntent": "Pass that blue 130 advisory sign, and the law says your crash was not unavoidable. You pay for his bumper too unless you prove it happens at 130.",
+      "speaker": "officer_weber",
+      "emotion": "firm",
+      "visualFocus": "Cutaway glance from Officer Weber's pointing gloved hand back to the glowing blue 130 gantry sign and windshield '130 ADV' HUD icon",
+      "sfxCue": "Dramatic low bass pulse, crisp HUD confirmation ping"
+    },
+    {
+      "id": "beat_09_payoff_ending",
+      "phase": "payoff",
+      "approxSec": 5,
+      "action": "Officer Weber nods and pulls ahead into traffic. Alex eases the throttle until the glowing cluster locks cleanly at 130 km/h while Lukas stares blankly at the dash.",
+      "spokenIntent": "Wait, so it is legal to fly at three hundred, just illegal to get hit?",
+      "speaker": "lukas",
+      "emotion": "stunned",
+      "visualFocus": "Digital speedometer settling steadily onto '130 km/h' beside Lukas's wide-eyed reflection in the side glass",
+      "sfxCue": "Calm cruising engine purr, soft blinker click, subtle twilight wind"
+    }
+  ],
+  "optionalChoiceEnding": {
+    "prompt": "Legal at 300 km/h, or smart at 130?",
+    "a": "Send it to 300 km/h and trust my reflexes",
+    "b": "Cruise at 130 km/h and keep full legal cover"
+  }
+}

@@ -1,0 +1,476 @@
+{
+  "slug": "autobahn-300-liability-trap",
+  "language": "en-US",
+  "fps": 24,
+  "totalDurationSec": 68.417,
+  "totalFrames": 1642,
+  "audioReady": true,
+  "ttsProviderUsed": "elevenlabs-eleven_v4-el-tts",
+  "voiceFile": "episodes/autobahn-300-liability-trap/voice.mp3",
+  "lipsyncFile": "episodes/autobahn-300-liability-trap/lipsync.js",
+  "lines": [
+    {
+      "id": "d01",
+      "beatId": "beat_01_hook",
+      "speaker": "alex",
+      "text": "Two ninety-four. On a public highway. And nobody's braking.",
+      "ttsText": "[intense] Two ninety-four. [focused] On a public highway. [breathless] And nobody's braking.",
+      "deliveryTone": "intense_focused",
+      "audioFilter": "none",
+      "volume": 1.12,
+      "clipFile": "vo/d01.mp3",
+      "startSec": 0.25,
+      "endSec": 5.266,
+      "captionChunks": [
+        {
+          "startSec": 0.25,
+          "endSec": 1.658,
+          "who": "alex",
+          "text": "Two *ninety-four.*"
+        },
+        {
+          "startSec": 1.658,
+          "endSec": 3.418,
+          "who": "alex",
+          "text": "On a *public* highway."
+        },
+        {
+          "startSec": 3.418,
+          "endSec": 5.266,
+          "who": "alex",
+          "text": "And *nobody's* braking."
+        }
+      ]
+    },
+    {
+      "id": "d02",
+      "beatId": "beat_02_setup_unrestricted",
+      "speaker": "lukas",
+      "text": "Zero speed limit! If anybody pulls out in front of us, that's a hundred percent on them!",
+      "ttsText": "[excited] Zero speed limit! [shouting] If anybody pulls out in front of us, [laughing] that's a hundred percent on them!",
+      "deliveryTone": "excited_fast",
+      "audioFilter": "none",
+      "volume": 1.12,
+      "clipFile": "vo/d02.mp3",
+      "startSec": 5.716,
+      "endSec": 12.09,
+      "captionChunks": [
+        {
+          "startSec": 5.716,
+          "endSec": 7.006,
+          "who": "lukas",
+          "text": "Zero *speed limit!*"
+        },
+        {
+          "startSec": 7.006,
+          "endSec": 8.524,
+          "who": "lukas",
+          "text": "If anybody pulls out"
+        },
+        {
+          "startSec": 8.524,
+          "endSec": 9.662,
+          "who": "lukas",
+          "text": "in front of us,"
+        },
+        {
+          "startSec": 9.662,
+          "endSec": 11.483,
+          "who": "lukas",
+          "text": "that's *a hundred percent*"
+        },
+        {
+          "startSec": 11.483,
+          "endSec": 12.09,
+          "who": "lukas",
+          "text": "on *them!*"
+        }
+      ]
+    },
+    {
+      "id": "d03",
+      "beatId": "beat_03_clue_plant",
+      "speaker": "alex",
+      "text": "Wait... why'd the dash just chime 130?",
+      "ttsText": "[curious] Wait... [confused] why'd the dash just chime one thirty?",
+      "deliveryTone": "curious_quick",
+      "audioFilter": "none",
+      "volume": 1.12,
+      "clipFile": "vo/d03.mp3",
+      "startSec": 12.59,
+      "endSec": 16.012,
+      "captionChunks": [
+        {
+          "startSec": 12.59,
+          "endSec": 13.255,
+          "who": "alex",
+          "text": "*Wait...*"
+        },
+        {
+          "startSec": 13.255,
+          "endSec": 14.586,
+          "who": "alex",
+          "text": "why'd the dash"
+        },
+        {
+          "startSec": 14.586,
+          "endSec": 16.012,
+          "who": "alex",
+          "text": "just chime *130?*"
+        }
+      ]
+    },
+    {
+      "id": "d04",
+      "beatId": "beat_03_clue_plant",
+      "speaker": "lukas",
+      "text": "Relax. That blue sign's just a polite suggestion.",
+      "ttsText": "[deadpan] Relax. [chuckles] That blue sign's just a polite suggestion.",
+      "deliveryTone": "dismissive_cocky",
+      "audioFilter": "none",
+      "volume": 1.12,
+      "clipFile": "vo/d04.mp3",
+      "startSec": 16.312,
+      "endSec": 20.779,
+      "captionChunks": [
+        {
+          "startSec": 16.312,
+          "endSec": 16.882,
+          "who": "lukas",
+          "text": "*Relax.*"
+        },
+        {
+          "startSec": 16.882,
+          "endSec": 18.403,
+          "who": "lukas",
+          "text": "That blue sign's"
+        },
+        {
+          "startSec": 18.403,
+          "endSec": 20.779,
+          "who": "lukas",
+          "text": "just a *polite* suggestion."
+        }
+      ]
+    },
+    {
+      "id": "d05",
+      "beatId": "beat_04_escalation_302",
+      "speaker": "alex",
+      "text": "Three hundred two. At this speed we cross a football field every second.",
+      "ttsText": "[tense] Three hundred two. [slow, serious] At this speed we cross a football field every second.",
+      "deliveryTone": "tense_measured",
+      "audioFilter": "none",
+      "volume": 1.12,
+      "clipFile": "vo/d05.mp3",
+      "startSec": 21.329,
+      "endSec": 26.841,
+      "captionChunks": [
+        {
+          "startSec": 21.329,
+          "endSec": 22.767,
+          "who": "alex",
+          "text": "*Three hundred two.*"
+        },
+        {
+          "startSec": 22.767,
+          "endSec": 23.805,
+          "who": "alex",
+          "text": "At this speed"
+        },
+        {
+          "startSec": 23.805,
+          "endSec": 25.802,
+          "who": "alex",
+          "text": "we cross a *football field*"
+        },
+        {
+          "startSec": 25.802,
+          "endSec": 26.841,
+          "who": "alex",
+          "text": "every second."
+        }
+      ]
+    },
+    {
+      "id": "d06",
+      "beatId": "beat_05_near_miss",
+      "speaker": "lukas",
+      "text": "Watch out! He didn't even signal! Brake, brake, brake!",
+      "ttsText": "[panicked] Watch out! [shouting] He didn't even signal! [breathless] Brake, brake, brake!",
+      "deliveryTone": "panicked_breathless",
+      "audioFilter": "none",
+      "volume": 1.12,
+      "clipFile": "vo/d06.mp3",
+      "startSec": 27.341,
+      "endSec": 31.808,
+      "captionChunks": [
+        {
+          "startSec": 27.341,
+          "endSec": 28.2,
+          "who": "lukas",
+          "text": "*Watch out!*"
+        },
+        {
+          "startSec": 28.2,
+          "endSec": 30.09,
+          "who": "lukas",
+          "text": "He didn't even *signal!*"
+        },
+        {
+          "startSec": 30.09,
+          "endSec": 31.808,
+          "who": "lukas",
+          "text": "*Brake, brake, brake!*"
+        }
+      ]
+    },
+    {
+      "id": "d07",
+      "beatId": "beat_06_polizei_pullup",
+      "speaker": "alex",
+      "text": "Missed him by inches. And great... Polizei right next to us.",
+      "ttsText": "[nervous] Missed him by inches. [sighs] And great... Polizei right next to us.",
+      "deliveryTone": "nervous_relieved",
+      "audioFilter": "none",
+      "volume": 1.12,
+      "clipFile": "vo/d07.mp3",
+      "startSec": 32.158,
+      "endSec": 38.297,
+      "captionChunks": [
+        {
+          "startSec": 32.158,
+          "endSec": 34.381,
+          "who": "alex",
+          "text": "Missed him *by inches.*"
+        },
+        {
+          "startSec": 34.381,
+          "endSec": 35.651,
+          "who": "alex",
+          "text": "And *great...*"
+        },
+        {
+          "startSec": 35.651,
+          "endSec": 38.297,
+          "who": "alex",
+          "text": "*Polizei* right next to us."
+        }
+      ]
+    },
+    {
+      "id": "d08",
+      "beatId": "beat_07_twist_liability",
+      "speaker": "officer_weber",
+      "text": "No ticket. Three-oh-two is legal. But if you'd hit him, courts still hand you thirty percent.",
+      "ttsText": "[calmly] No ticket. Three oh two is legal. [serious] But if you'd hit him, courts still hand you thirty percent.",
+      "deliveryTone": "calm_authority",
+      "audioFilter": "none",
+      "volume": 1.18,
+      "clipFile": "vo/d08.mp3",
+      "startSec": 38.897,
+      "endSec": 45.271,
+      "captionChunks": [
+        {
+          "startSec": 38.897,
+          "endSec": 39.613,
+          "who": "officer_weber",
+          "text": "No *ticket.*"
+        },
+        {
+          "startSec": 39.613,
+          "endSec": 41.189,
+          "who": "officer_weber",
+          "text": "Three-oh-two is *legal.*"
+        },
+        {
+          "startSec": 41.189,
+          "endSec": 42.693,
+          "who": "officer_weber",
+          "text": "But if you'd hit him,"
+        },
+        {
+          "startSec": 42.693,
+          "endSec": 44.197,
+          "who": "officer_weber",
+          "text": "courts still hand you"
+        },
+        {
+          "startSec": 44.197,
+          "endSec": 45.271,
+          "who": "officer_weber",
+          "text": "*thirty percent.*"
+        }
+      ]
+    },
+    {
+      "id": "d09",
+      "beatId": "beat_08_clue_payoff",
+      "speaker": "officer_weber",
+      "text": "Past that blue 130 sign, your crash stops being unavoidable. You pay for his bumper too.",
+      "ttsText": "[firm] Past that blue one thirty sign, your crash stops being unavoidable. [deadpan] You pay for his bumper too.",
+      "deliveryTone": "firm_factual",
+      "audioFilter": "none",
+      "volume": 1.18,
+      "clipFile": "vo/d09.mp3",
+      "startSec": 45.921,
+      "endSec": 52.713,
+      "captionChunks": [
+        {
+          "startSec": 45.921,
+          "endSec": 47.862,
+          "who": "officer_weber",
+          "text": "Past that *blue 130 sign,*"
+        },
+        {
+          "startSec": 47.862,
+          "endSec": 49.156,
+          "who": "officer_weber",
+          "text": "your crash stops"
+        },
+        {
+          "startSec": 49.156,
+          "endSec": 50.611,
+          "who": "officer_weber",
+          "text": "being *unavoidable.*"
+        },
+        {
+          "startSec": 50.611,
+          "endSec": 51.5,
+          "who": "officer_weber",
+          "text": "You pay for"
+        },
+        {
+          "startSec": 51.5,
+          "endSec": 52.713,
+          "who": "officer_weber",
+          "text": "his *bumper* too."
+        }
+      ]
+    },
+    {
+      "id": "d10",
+      "beatId": "beat_09_payoff_ending",
+      "speaker": "lukas",
+      "text": "Wait... so flying at three hundred is legal, but getting hit isn't?",
+      "ttsText": "[stunned] Wait... so flying at three hundred is legal, [slow] but getting hit isn't?",
+      "deliveryTone": "stunned_slow",
+      "audioFilter": "none",
+      "volume": 1.12,
+      "clipFile": "vo/d10.mp3",
+      "startSec": 53.313,
+      "endSec": 59.948,
+      "captionChunks": [
+        {
+          "startSec": 53.313,
+          "endSec": 54.039,
+          "who": "lukas",
+          "text": "*Wait...*"
+        },
+        {
+          "startSec": 54.039,
+          "endSec": 55.283,
+          "who": "lukas",
+          "text": "so flying at"
+        },
+        {
+          "startSec": 55.283,
+          "endSec": 57.667,
+          "who": "lukas",
+          "text": "*three hundred* is legal,"
+        },
+        {
+          "startSec": 57.667,
+          "endSec": 59.948,
+          "who": "lukas",
+          "text": "but *getting hit* isn't?"
+        }
+      ]
+    },
+    {
+      "id": "d11",
+      "beatId": "beat_09_payoff_ending",
+      "speaker": "alex",
+      "text": "One-thirty it is. My insurance guy just exhaled.",
+      "ttsText": "[deadpan] One thirty it is. [chuckles softly] My insurance guy just exhaled.",
+      "deliveryTone": "deadpan_dry",
+      "audioFilter": "none",
+      "volume": 1.12,
+      "clipFile": "vo/d11.mp3",
+      "startSec": 60.448,
+      "endSec": 65.228,
+      "captionChunks": [
+        {
+          "startSec": 60.448,
+          "endSec": 62.215,
+          "who": "alex",
+          "text": "*One-thirty* it is."
+        },
+        {
+          "startSec": 62.215,
+          "endSec": 63.878,
+          "who": "alex",
+          "text": "My *insurance guy*"
+        },
+        {
+          "startSec": 63.878,
+          "endSec": 65.228,
+          "who": "alex",
+          "text": "just exhaled."
+        }
+      ]
+    }
+  ],
+  "beatTimings": [
+    {
+      "beatId": "beat_01_hook",
+      "startSec": 0.0,
+      "endSec": 5.491
+    },
+    {
+      "beatId": "beat_02_setup_unrestricted",
+      "startSec": 5.491,
+      "endSec": 12.34
+    },
+    {
+      "beatId": "beat_03_clue_plant",
+      "startSec": 12.34,
+      "endSec": 21.054
+    },
+    {
+      "beatId": "beat_04_escalation_302",
+      "startSec": 21.054,
+      "endSec": 27.091
+    },
+    {
+      "beatId": "beat_05_near_miss",
+      "startSec": 27.091,
+      "endSec": 31.983
+    },
+    {
+      "beatId": "beat_06_polizei_pullup",
+      "startSec": 31.983,
+      "endSec": 38.597
+    },
+    {
+      "beatId": "beat_07_twist_liability",
+      "startSec": 38.597,
+      "endSec": 45.596
+    },
+    {
+      "beatId": "beat_08_clue_payoff",
+      "startSec": 45.596,
+      "endSec": 53.013
+    },
+    {
+      "beatId": "beat_09_payoff_ending",
+      "startSec": 53.013,
+      "endSec": 65.778
+    },
+    {
+      "beatId": "beat_10_choice_ui",
+      "startSec": 65.778,
+      "endSec": 68.417
+    }
+  ]
+}

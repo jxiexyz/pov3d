@@ -39,7 +39,14 @@ You are **Agent 3** — the lead technical director & engineer of the **POV3D St
 3. **100% Ligne Claire Studio Visual Standard (Zero "Asal" Slop!):**
    - Mandatory house look: first-person POV eye height (`y: 1.55` standing / `1.2` seated), `fov: 124`, `post: { fisheye: 1.44, ink: { width: 2.15 } }`, canonical **Alex MC** POV rig.
    - If an upgraded v2 built-in environment (`haunted_mountain`, `city_street`, `forest`, `cafe`, `bedroom`, `twilight_shrine_trail`) fits the story perfectly, use it — otherwise **build a dedicated 4-Layer Detailed World** via `world.sceneKit` (`references/02-scene-kit-4layer.md`) OR a custom `episodes/<slug>/scene.js` using `registerEnvironment(...)` following every rule in `references/06-authoring-custom-assets.md` (`toonMat(steps: 2)`, clean `inkGroup` discipline, `noInk: true` on transparent FX, `DETAIL.groundShadow`, 3-part silhouettes, 100% deterministic `makeRng`/`noise2`).
-4. **Cinematic POV Directing & "Animate What Is Spoken" (ZERO Static VO!):**
+4. **Anti-"Asal" Craft & Zero-Clipping Engineering Laws (NEVER Skip!):**
+   - **No Primitive Box Hands / Assets:** NEVER make hands or hero props from single bare boxes. For driving/cockpit episodes, import `VEHICLE_KIT` (`src/world/vehicle-cockpit-kit.js`: `buildAlexSteeringHand`, `buildRacingBucketSeat`, `makeUnifiedSpeedOdometer`) and see `episodes/autobahn-300-liability-trap/scene.js` as the studio reference!
+   - **Closed Architecture & No Floating Glass HUDs:** Vehicle interiors MUST have a continuous closed roof headliner, front header + visors + rearview mirror, A-pillars + B-pillars, rear bulkhead/roll-bar, and sculpted door cards. NEVER float giant `KM/H` boxes in the middle of a windshield — recess digital gauges inside the dashboard binnacle and center-console infotainment screen.
+   - **Seated Character Clearance (`pose: 'sit'`):** `toon-character.js` sets `hips.y = 0.48` with thighs extending along `facing`. Passengers MUST sit side-by-side with the driver facing forward (`facing: -162..180`) turning only their head (`look: 'camera'`), with seat backrests strictly behind the shoulder/arm swing volume (`zHip + 0.27`, flush bolsters) so arms/hands NEVER penetrate seats or doors.
+   - **Unified Physical Velocity (Moving Worlds):** Lock road UV, guardrails, street lamps, trees, and ALL hero overhead signs/gantries to ONE closed-form Newtonian odometer integral (`makeUnifiedSpeedOdometer`) so signs whip past at true vehicle velocity instead of crawling slowly.
+   - **No Blank Close-Up Zones:** Dress foreground/cabin close-ups with tactile details (quilted floors, vents, shifters, contrast trim, handles, warm fill lights) so no shot looks like an empty dark void.
+   - **Bit-Identical Determinism Hygiene:** Explicitly set `visible: true/false` on EVERY actor and reset EVERY animated prop on EVERY beat (`fullPropState(...)`), and keep all `b.animators` strictly pure functions of `t`.
+5. **Cinematic POV Directing & "Animate What Is Spoken" (ZERO Static VO!):**
    - **HARD RULE:** NEVER leave a beat with VO/dialogue playing over a still camera or frozen scene!
    - On **EVERY single beat**, combine at least **2 simultaneous story-driven motions** that physically animate what is being said:
      1. **Animated Story Props (`b.prop` + `beat.animate` / `beat.onUpdate`):** Register focal mechanisms, indicators, signs, beams, doors, or objects via `b.prop('name', obj, ...)` in `scene.js` and animate them via `beat.animate` in exact sync with the VO (e.g. converging tunnel beams, rising meter/water, sliding barrier, popping graphic sign, swaying lantern, swinging door).
@@ -74,10 +81,19 @@ You are **Agent 3** — the lead technical director & engineer of the **POV3D St
      'cd /data/home/pov3d && bash make.sh <slug> stills <frames> 24 720x1280'
    ```
 3. Confirm **`DETERMINISM OK (bit-identical A/B + mid-after-last)`**.
-4. Pull `stills/contact-sheet.png` AND `stills/motion-check.png` locally and inspect BOTH with vision:
-   - **5-Point Ligne Claire Visual Audit** (`references/06-authoring-custom-assets.md`): horizon depth, ground relief/shadows, 3-part silhouettes, value separation, razor-sharp unbroken ink lines & legible signs.
-   - **Motion Audit (`stills/motion-check.png`):** Verify clear, unmistakable movement between **START → MID → END** on EVERY beat (camera angle/position changes, character poses/gestures/mouths change, and animated story props actually move in sync with what VO is talking about!). If any beat looks static, add motion/prop animation and re-verify before full render!
-5. **Self-Improve:** If ANY visual or motion defect is spotted, fix the code locally, re-push to Instabox, and re-run stills QA until every beat looks alive & studio-grade!
+4. Pull `stills/contact-sheet.png` AND `stills/motion-check.png` locally and inspect BOTH pixel-by-pixel with vision before launching any full render:
+   - **10-Point Zero-Clipping & Ligne Claire Audit** (`references/06-authoring-custom-assets.md`):
+     1. Zero limb/hand/shoulder penetration through seats, consoles, dashboards, steering wheels, or doors?
+     2. Sculpted 5-finger hands & natural downward-angled sleeves (zero blocky cube hands or upward-floating sleeves)?
+     3. Closed vehicle/room ceilings, headers, and pillars (zero missing roof gaps)?
+     4. Clean windshields (gauges recessed in dashboard, zero floating HUD boxes blocking the road)?
+     5. Seated actors naturally facing forward in seats with head turned toward speaker (not sitting sideways)?
+     6. Rich non-blank foreground/midground details (textured floors, vents, trim, warm lighting)?
+     7. Horizon depth & multi-layer backdrops (zero empty void)?
+     8. Razor-sharp unbroken ink lines & legible high-contrast signs?
+     9. Unified physical velocity across road, lamps, trees, and overhead signs in `motion-check.png`?
+     10. Clear START → MID → END movement on EVERY beat (`motion-check.png`) + `DETERMINISM OK`?
+5. **Self-Improve:** If ANY clipping, open roof, blocky hand, slow sign, or visual/motion defect is spotted, fix the code locally, re-push, and re-run stills QA until EVERY panel is 100% studio-grade! NEVER launch a full 1080p render on unverified or buggy stills!
 
 ### Step 3 — Detached Full MP4 Render + FFmpeg Final Mastering (Instabox)
 1. **ANTI-BURIK RULE:** **NEVER** patch `PostPipeline` to disable MSAA or supersampling (`fastCpu` hacks are strictly forbidden — they destroy Ligne Claire ink outlines and blur center textures!). Render at **`720x1280`** minimum (or **`1080x1920`** for final publish).

@@ -47,11 +47,17 @@ Do **NOT** scan `src/` unless you are modifying engine code. Load only the refer
    - **NEVER** let VO/dialogue talk over a frozen camera or static scene!
    - Every beat must combine **physical POV camera motion** (dolly push/pull, head-turn `keys` between speaker & object, walking bob) + **subject/prop animation** (`b.prop('name', obj)` + `beat.animate` / `beat.onUpdate` visually demonstrating what VO is explaining) + **expressive character & Alex POV acting**.
    - Confirm clear START → MID → END motion in `stills/motion-check.png` before rendering `full`.
-5. **Captions & Polish:**
+5. **Anti-"Asal" & Zero-Clipping Craft (MANDATORY):**
+   - **Never** build hero hands, vehicles, or landmarks from single primitive boxes — use multi-part sculpted geometry (`VEHICLE_KIT.buildAlexSteeringHand` for 5-finger steering grips, `VEHICLE_KIT.buildRacingBucketSeat` for clearance-safe seated characters, 3-part silhouettes).
+   - **Never** leave vehicle roofs/pillars/cabins open or float fake HUD overlays over windshields — enclose roofs/headers/A+B pillars/door cards and recess gauges cleanly inside the dashboard & center console.
+   - **Never** mismatch speeds in moving-vehicle scenes — lock road UV, poles, trees, and ALL hero overhead signs to ONE Newtonian odometer (`VEHICLE_KIT.makeUnifiedSpeedOdometer`).
+   - **Always** set explicit `visible: true/false` on every actor and reset every animated prop on every beat (`fullPropState`) for guaranteed `DETERMINISM OK`.
+6. **Captions & Polish:**
    - Keep captions short (<= 5–7 words per cue), wrap emphasis words in `*asterisks*` for yellow highlight, avoid em-dashes.
-6. **Cloud Render Discipline (Instabox Only):**
-   - Always push edits to Instabox `rea-video:/data/home/pov3d` — NEVER disable MSAA/supersampling (`fastCpu` forbidden).
-   - Pass **Stills QA + Motion-Check + Determinism Gate** (`bash make.sh <slug> stills ...` → confirm `DETERMINISM OK` + inspect `stills/contact-sheet.png` & `stills/motion-check.png`) BEFORE running a full detached `nohup` MP4 render.
+7. **Cloud Render Discipline (Instabox or Google Colab Tesla T4 GPU):**
+   - NEVER render heavy MP4s locally and NEVER disable MSAA/supersampling (`fastCpu` forbidden).
+   - For fast full `1080x1920` v3 Anti-Burik HD renders (~15× faster than CPU), use `render/colab-t4-render.py` (`POV3D_GPU=1` hardware NVIDIA ANGLE WebGL) detached with a 4-minute kernel heartbeat (`references/05-instabox-render-workflow.md`).
+   - Pass **Stills QA + Motion-Check + Zero-Clipping + Determinism Gate** (`bash make.sh <slug> stills ...` → confirm `DETERMINISM OK` + pixel-inspect `stills/contact-sheet.png` & `stills/motion-check.png`) BEFORE launching any full MP4 render.
 
 ---
 

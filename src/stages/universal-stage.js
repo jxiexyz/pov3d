@@ -457,9 +457,22 @@ export class UniversalStage {
     const u = clamp01(lt / dur);
     const keys = tr.keys;
     const resolveAll = (field, fb) => keys.map((k) => ({ t: k.t, ease: k.ease, value: this._resolveTarget(k[field], i, lt, fb) }));
+    const posKeys = resolveAll('pos', [0, 1.6, 2]);
+    const lookKeys = resolveAll('look', [0, 1.4, -5]);
+    // Guard against Catmull-Rom spline overshoot when mixing near-interior (<2m) and far-horizon (>6m) look targets!
+    let lookDepthJump = false;
+    if (tr.smooth === undefined && lookKeys.length >= 3) {
+      for (let ki = 1; ki < lookKeys.length; ki++) {
+        const a = lookKeys[ki - 1].value;
+        const c = lookKeys[ki].value;
+        const dist = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
+        if (dist > 4.5) { lookDepthJump = true; break; }
+      }
+    }
     const smoothPath = tr.smooth !== false;
-    let pos = evalVectorKeys(resolveAll('pos', [0, 1.6, 2]), u, { smoothPath, defaultEase: tr.ease || 'inOutCubic' });
-    let look = evalVectorKeys(resolveAll('look', [0, 1.4, -5]), u, { smoothPath, defaultEase: tr.ease || 'inOutCubic' });
+    const smoothLook = tr.smooth === true ? true : (smoothPath && !lookDepthJump);
+    let pos = evalVectorKeys(posKeys, u, { smoothPath, defaultEase: tr.ease || 'inOutCubic' });
+    let look = evalVectorKeys(lookKeys, u, { smoothPath: smoothLook, defaultEase: tr.ease || 'inOutCubic' });
     const fov = evalVectorKeys(keys.map((k) => ({ t: k.t, ease: k.ease, value: [k.fov ?? 70] })), u, { smoothPath: false })[0];
     const roll = evalVectorKeys(keys.map((k) => ({ t: k.t, ease: k.ease, value: [k.roll ?? 0] })), u, { smoothPath: false })[0];
     if (tr.follow) {
