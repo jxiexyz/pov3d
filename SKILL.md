@@ -43,11 +43,15 @@ Do **NOT** scan `src/` unless you are modifying engine code. Load only the refer
 3. **Canonical Alex MC Branding:**
    - `UniversalStage` auto-loads Alex's charcoal-navy jacket with amber-orange + cream stripe piping and sky-blue wristwatch.
    - POV hands default to hidden (`defaultPov: 'none'`). Enable only on beats that need them (`pov: 'flashlight' | 'phone_closeup' | 'point_warn' | ...`).
-4. **Captions & Polish:**
+4. **Animate What Is Spoken (ZERO Static VO!):**
+   - **NEVER** let VO/dialogue talk over a frozen camera or static scene!
+   - Every beat must combine **physical POV camera motion** (dolly push/pull, head-turn `keys` between speaker & object, walking bob) + **subject/prop animation** (`b.prop('name', obj)` + `beat.animate` / `beat.onUpdate` visually demonstrating what VO is explaining) + **expressive character & Alex POV acting**.
+   - Confirm clear START → MID → END motion in `stills/motion-check.png` before rendering `full`.
+5. **Captions & Polish:**
    - Keep captions short (<= 5–7 words per cue), wrap emphasis words in `*asterisks*` for yellow highlight, avoid em-dashes.
-5. **Cloud Render Discipline (Instabox Only):**
-   - Always push edits to Instabox `rea-video:/data/home/pov3d`.
-   - Pass **Stills QA + Determinism Gate** (`bash make.sh <slug> stills ...` → confirm `DETERMINISM OK` + inspect `stills/contact-sheet.png`) BEFORE running a full detached `nohup` MP4 render.
+6. **Cloud Render Discipline (Instabox Only):**
+   - Always push edits to Instabox `rea-video:/data/home/pov3d` — NEVER disable MSAA/supersampling (`fastCpu` forbidden).
+   - Pass **Stills QA + Motion-Check + Determinism Gate** (`bash make.sh <slug> stills ...` → confirm `DETERMINISM OK` + inspect `stills/contact-sheet.png` & `stills/motion-check.png`) BEFORE running a full detached `nohup` MP4 render.
 
 ---
 

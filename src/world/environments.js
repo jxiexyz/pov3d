@@ -55,7 +55,28 @@ class EnvBuilder {
     this.practicals = [];
     this.animators = [];
     this.doors = {};
+    this.props = {};
     this.anchors = {};
+  }
+
+  prop(name, obj, x = 0, y = 0, z = 0, ry = 0) {
+    this.add(obj, x, y, z, ry);
+    if (name) {
+      obj.userData._baseTransform = {
+        x: obj.position.x,
+        y: obj.position.y,
+        z: obj.position.z,
+        rx: obj.rotation.x,
+        ry: obj.rotation.y,
+        rz: obj.rotation.z,
+        sx: obj.scale.x,
+        sy: obj.scale.y,
+        sz: obj.scale.z,
+        visible: obj.visible,
+      };
+      this.props[name] = obj;
+    }
+    return obj;
   }
 
   add(obj, x = 0, y = 0, z = 0, ry = 0) {
@@ -180,6 +201,7 @@ class EnvBuilder {
       practicals: this.practicals,
       animators: this.animators,
       doors: this.doors,
+      props: this.props,
       anchors: this.anchors,
       ...extra,
     };

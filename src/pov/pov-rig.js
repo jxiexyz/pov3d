@@ -864,8 +864,8 @@ export function createLigneClairePOVRig(phoneTextures, opts = {}) {
     };
   };
 
-  /** Applies subtle deterministic breathing micro-curl & camera-velocity inertia lag. */
-  const animateArmLife = (st, side, { time, camVel, walkPhase, walkAmp }) => {
+  /** Applies subtle deterministic breathing micro-curl, camera-velocity inertia lag, and speech-driven hand punctuation. */
+  const animateArmLife = (st, side, { time, camVel, walkPhase, walkAmp, speakEnergy = 0 }) => {
     if (!st.show) return st;
     const breath = Math.sin(time * 2.1 + (side < 0 ? 0.3 : 1.1));
     // Natural vertical breathing float + footstep sway when walking
@@ -876,16 +876,26 @@ export function createLigneClairePOVRig(phoneTextures, opts = {}) {
     const lagY = camVel ? clamp(-camVel.pitch * 0.018, -0.032, 0.032) : 0;
     const lagRoll = camVel ? clamp(-camVel.yaw * 0.08, -0.16, 0.16) : 0;
 
-    st.at.x += lagX + walkX;
-    st.at.y += lagY + walkY + breath * 0.0028;
-    if (Math.abs(lagRoll) > 1e-4) {
-      const qLag = new THREE.Quaternion().setFromEuler(new THREE.Euler(lagY * 1.4, lagX * 1.2, lagRoll));
+    // Expressive conversational hand punctuation whenever Alex speaks in VO/dialogue!
+    const sp = clamp01(speakEnergy);
+    const spWaveA = Math.sin(time * 7.6 + (side < 0 ? 0.2 : 1.9));
+    const spWaveB = Math.cos(time * 4.9 + (side < 0 ? 1.1 : 0.4));
+    const spScale = st.prop === 'phone' ? 0.35 : 1.0;
+    const spLiftY = sp * (0.015 * spWaveA + 0.008) * spScale;
+    const spOutX = sp * (side * 0.012 * spWaveB) * spScale;
+    const spTiltZ = sp * (-side * 0.085 * spWaveA) * spScale;
+    const spPitchX = sp * (0.075 * spWaveB) * spScale;
+
+    st.at.x += lagX + walkX + spOutX;
+    st.at.y += lagY + walkY + breath * 0.0032 + spLiftY;
+    if (Math.abs(lagRoll) > 1e-4 || sp > 0.01) {
+      const qLag = new THREE.Quaternion().setFromEuler(new THREE.Euler(lagY * 1.4 + spPitchX, lagX * 1.2, lagRoll + spTiltZ));
       st.q.premultiply(qLag);
     }
 
-    // Subtle alive finger micro-flex on relaxed/open hands (never disrupts tight grips)
+    // Alive finger micro-flex + expressive open-palm emphasis on speech beats
     if (!st.hand.separated) {
-      const micro = breath * 0.035;
+      const micro = breath * 0.038 + sp * spWaveA * 0.095 * spScale;
       for (let i = 0; i < st.hand.f.length; i++) {
         st.hand.f[i][0] += micro * (0.7 + i * 0.14);
         st.hand.f[i][1] += micro * (0.9 + i * 0.12);
@@ -965,6 +975,7 @@ export function createLigneClairePOVRig(phoneTextures, opts = {}) {
       camVel: p.camVel || null,
       walkPhase: p.walkPhase ?? 0,
       walkAmp: p.walkAmp ?? 0,
+      speakEnergy: p.speakEnergy ?? 0,
     };
     stL = animateArmLife(stL, -1, life);
     stR = animateArmLife(stR, 1, life);

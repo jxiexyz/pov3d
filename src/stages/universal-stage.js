@@ -504,7 +504,7 @@ export class UniversalStage {
     return m === undefined ? this.defaultPov : normPovMode(m);
   }
 
-  _applyPov(i, lt, globalTime, camVel = null, walkPhase = 0, walkAmp = 0) {
+  _applyPov(i, lt, globalTime, camVel = null, walkPhase = 0, walkAmp = 0, speakEnergy = 0) {
     if (!this.pov) return;
     const b = this.beats[i];
     const mode = this._beatPovMode(b);
@@ -539,7 +539,99 @@ export class UniversalStage {
       camVel,
       walkPhase,
       walkAmp,
+      speakEnergy,
     });
+  }
+
+  /** Computes 0..1 speech energy for POV MC (Alex / narrator VO) from lipsync or captions. */
+  _mcSpeakEnergy(beat, lt, frameIndex) {
+    const lip = this.ep.lipsync?.alex || this.ep.lipsync?.mc || this.ep.lipsync?.narrator;
+    if (Array.isArray(lip) && lip.length) {
+      const v = lip[clamp(frameIndex, 0, lip.length - 1)] || 0;
+      if (v > 0.05) return clamp01(v);
+    }
+    if (Array.isArray(beat.captions)) {
+      for (const cue of beat.captions) {
+        const who = cue.who ? String(cue.who).toLowerCase() : null;
+        if (who && who !== 'alex' && who !== 'mc' && who !== 'narrator') continue;
+        const cs = cue.start ?? 0;
+        const ce = cue.end ?? (beat.end - beat.start);
+        if (lt >= cs && lt < ce) {
+          const m = speechMouth(cue.text || '', lt - cs, Math.max(0.05, (ce - cs) * 0.92), 17);
+          return m > 0 ? clamp01(0.35 + (m / 3) * 0.65) : 0.18;
+        }
+      }
+    }
+    return 0;
+  }
+
+  /**
+   * Pure deterministic story-prop animation engine (`beat.animate` + `beat.onUpdate`).
+   * Resets base transforms first so out-of-order frames remain 100% bit-identical!
+   */
+  _applyPropAnimations(env, beat, lt, u, globalTime) {
+    const props = env.props || {};
+    for (const obj of Object.values(props)) {
+      const bt = obj?.userData?._baseTransform;
+      if (!bt) continue;
+      obj.position.set(bt.x, bt.y, bt.z);
+      obj.rotation.set(bt.rx, bt.ry, bt.rz);
+      obj.scale.set(bt.sx, bt.sy, bt.sz);
+      obj.visible = bt.visible;
+    }
+    if (Array.isArray(beat.animate)) {
+      for (const spec of beat.animate) {
+        const obj = props[spec.prop];
+        if (!obj) continue;
+        const bt = obj.userData._baseTransform || { x: obj.position.x, y: obj.position.y, z: obj.position.z, rx: obj.rotation.x, ry: obj.rotation.y, rz: obj.rotation.z, sx: obj.scale.x, sy: obj.scale.y, sz: obj.scale.z, visible: true };
+        const s0 = spec.start ?? 0;
+        const s1 = spec.end ?? 1;
+        const rawT = s1 > s0 ? clamp01((u - s0) / (s1 - s0)) : (u >= s0 ? 1 : 0);
+        const k = ease(spec.ease || 'inOutCubic', rawT);
+        const from = spec.from || {};
+        const to = spec.to || {};
+        const val = (key, def) => {
+          const a = from[key] !== undefined ? from[key] : def;
+          const b = to[key] !== undefined ? to[key] : a;
+          return lerp(a, b, k);
+        };
+        const dx = spec.relative ? bt.x : 0;
+        const dy = spec.relative ? bt.y : 0;
+        const dz = spec.relative ? bt.z : 0;
+        if (from.x !== undefined || to.x !== undefined) obj.position.x = dx + val('x', spec.relative ? 0 : bt.x);
+        if (from.y !== undefined || to.y !== undefined) obj.position.y = dy + val('y', spec.relative ? 0 : bt.y);
+        if (from.z !== undefined || to.z !== undefined) obj.position.z = dz + val('z', spec.relative ? 0 : bt.z);
+        if (from.rx !== undefined || to.rx !== undefined) obj.rotation.x = val('rx', bt.rx);
+        if (from.ry !== undefined || to.ry !== undefined) obj.rotation.y = val('ry', bt.ry);
+        if (from.rz !== undefined || to.rz !== undefined) obj.rotation.z = val('rz', bt.rz);
+        if (from.scale !== undefined || to.scale !== undefined) {
+          const sc = Math.max(0.0001, val('scale', bt.sx));
+          obj.scale.set(sc, sc, sc);
+        } else {
+          if (from.scaleX !== undefined || to.scaleX !== undefined) obj.scale.x = Math.max(0.0001, val('scaleX', bt.sx));
+          if (from.scaleY !== undefined || to.scaleY !== undefined) obj.scale.y = Math.max(0.0001, val('scaleY', bt.sy));
+          if (from.scaleZ !== undefined || to.scaleZ !== undefined) obj.scale.z = Math.max(0.0001, val('scaleZ', bt.sz));
+        }
+        if (spec.visible !== undefined) obj.visible = Boolean(spec.visible);
+        if (spec.showAfter != null) obj.visible = u >= spec.showAfter;
+        if (spec.hideAfter != null && u >= spec.hideAfter) obj.visible = false;
+        if (spec.wave) {
+          const w = spec.wave;
+          const amp = w.amp ?? 0.08;
+          const freq = w.freq ?? 3.0;
+          const axis = w.axis || 'y';
+          const delta = Math.sin(globalTime * freq + (w.phase ?? 0)) * amp;
+          if (axis === 'x') obj.position.x += delta;
+          else if (axis === 'y') obj.position.y += delta;
+          else if (axis === 'z') obj.position.z += delta;
+          else if (axis === 'ry') obj.rotation.y += delta;
+          else if (axis === 'rz') obj.rotation.z += delta;
+        }
+      }
+    }
+    if (typeof beat.onUpdate === 'function') {
+      beat.onUpdate({ env, props, localTime: lt, u, globalTime });
+    }
   }
 
   _currentEnv(i) {
@@ -601,6 +693,7 @@ export class UniversalStage {
     for (const e of this.envs.values()) e.group.visible = e === env;
     this.sky.apply(ctx.sky, ctx.skyOverrides);
     for (const a of env.animators) a(globalTime);
+    this._applyPropAnimations(env, beat, lt, u, globalTime);
     for (const [k, door] of Object.entries(env.doors)) {
       const spec = beat.world?.doors?.[k];
       if (spec == null) continue;
@@ -687,7 +780,8 @@ export class UniversalStage {
       a.ch.root.rotation.set(0, st.heading, 0);
     }
 
-    // ── Camera ────────────────────────────────────────
+    // ── Speech energy (Alex / VO) & Camera ────────────
+    const mcSpeak = this._mcSpeakEnergy(beat, lt, frameIndex);
     const tr = this.camTrack[i];
     const base = this._camBase(i, lt);
     // Pure deterministic camera angular velocity for first-person hand inertia lag
@@ -700,11 +794,28 @@ export class UniversalStage {
       pitch: (pitchOf(base) - pitchOf(prevBase)) / dtVel,
     };
 
-    const hh = (tr.handheld ?? mood.camera.handheld ?? 0.24);
+    // Anti-static kinetic life: if a non-freeze beat has a static camera, apply a gentle
+    // living push-in & organic POV head-scan so VO NEVER plays over a frozen dead frame!
+    const camMoved = Math.hypot(
+      (tr.keys[tr.keys.length - 1]?.pos?.[0] ?? 0) - (tr.keys[0]?.pos?.[0] ?? 0),
+      (tr.keys[tr.keys.length - 1]?.pos?.[2] ?? 0) - (tr.keys[0]?.pos?.[2] ?? 0)
+    ) > 0.04;
+    const isFreeze = Boolean(beat.choiceUI || (beat.blur ?? 0) > 0.35);
+    const alivePush = !camMoved && !isFreeze ? Math.sin(u * Math.PI * 0.5) * 0.14 : 0;
+    const fwdX = base.look[0] - base.pos[0];
+    const fwdZ = base.look[2] - base.pos[2];
+    const fwdLen = Math.max(1e-4, Math.hypot(fwdX, fwdZ));
+    const pushX = (fwdX / fwdLen) * alivePush;
+    const pushZ = (fwdZ / fwdLen) * alivePush;
+
+    const hh = Math.max(isFreeze ? 0.05 : 0.28, tr.handheld ?? mood.camera.handheld ?? 0.28);
     const seed = 3.3;
-    const hx = fbm1(globalTime * 0.55, seed) * 0.022 * hh;
-    const hy = fbm1(globalTime * 0.5, seed + 1) * 0.016 * hh;
-    const hz = fbm1(globalTime * 0.45, seed + 2) * 0.014 * hh;
+    const hx = fbm1(globalTime * 0.55, seed) * 0.026 * hh;
+    const hy = fbm1(globalTime * 0.5, seed + 1) * 0.020 * hh;
+    const hz = fbm1(globalTime * 0.45, seed + 2) * 0.016 * hh;
+    // Conversational head-nod & lean emphasis whenever Alex/VO speaks
+    const spNodPitch = mcSpeak * Math.sin(globalTime * 6.8) * 0.014;
+    const spLeanYaw = mcSpeak * Math.sin(globalTime * 3.1) * 0.012;
     let bobY = 0;
     let bobX = 0;
     let walkPhase = 0;
@@ -743,15 +854,15 @@ export class UniversalStage {
 
     this.camera.fov = base.fov ?? this.baseFov;
     this.camera.updateProjectionMatrix();
-    this.camera.position.set(base.pos[0] + hx + bobX + sx, base.pos[1] + hy + bobY + sy, base.pos[2] + hz);
+    this.camera.position.set(base.pos[0] + pushX + hx + bobX + sx, base.pos[1] + hy + bobY + sy, base.pos[2] + pushZ + hz);
     this.camera.lookAt(base.look[0], base.look[1], base.look[2]);
-    this.camera.rotateY(fbm1(globalTime * 0.4, seed + 4) * 0.01 * hh + whip);
-    this.camera.rotateX(fbm1(globalTime * 0.42, seed + 5) * 0.008 * hh);
-    this.camera.rotateZ((base.roll || 0) * DEG + fbm1(globalTime * 0.3, seed + 6) * 0.007 * hh + sr);
+    this.camera.rotateY(fbm1(globalTime * 0.4, seed + 4) * 0.012 * hh + spLeanYaw + whip);
+    this.camera.rotateX(fbm1(globalTime * 0.42, seed + 5) * 0.010 * hh + spNodPitch);
+    this.camera.rotateZ((base.roll || 0) * DEG + fbm1(globalTime * 0.3, seed + 6) * 0.008 * hh + sr);
     this.camera.updateMatrixWorld();
     const camPos = this.camera.position;
 
-    // ── Actors (face, head look, eye-dart lead, viseme lip-sync) ───────────
+    // ── Actors (face, head look, eye-dart lead, viseme lip-sync, speech-driven expressive acting!) ──
     for (const [id, a] of this.actors) {
       const st = states.get(id);
       if (!st.visible) continue;
@@ -778,15 +889,23 @@ export class UniversalStage {
       const lk = st.look === st.lookPrev ? 1 : smoothRange(0, blendDur, lt);
       // Natural eye-dart lead: eyes snap toward the new target ~2.2x faster than the head turns!
       const eyeLeadK = st.look === st.lookPrev ? 1 : smoothRange(0, blendDur * 0.42, lt);
-      const yaw = lerp(prev.yaw, cur.yaw, lk);
-      const pitch = lerp(prev.pitch, cur.pitch, lk);
+      const ms = this._mouthState(id, beat, lt, frameIndex, d);
+      const isActorSpeaking = ms.mouth > 0;
+      const actorSeed = seedFromString(id);
+      // Expressive speech head nod & emphasis when talking; attentive subtle tilt when listening to VO/others
+      const talkNod = isActorSpeaking ? Math.sin(globalTime * 7.4 + actorSeed) * 0.065 : (mcSpeak > 0.1 ? Math.sin(globalTime * 2.2 + actorSeed) * 0.032 : 0);
+      const talkTurn = isActorSpeaking ? Math.cos(globalTime * 3.9 + actorSeed) * 0.055 : (mcSpeak > 0.1 ? Math.sin(globalTime * 1.6 + actorSeed) * 0.038 : 0);
+      const yaw = clamp(lerp(prev.yaw, cur.yaw, lk) + talkTurn, -1.18, 1.18);
+      const pitch = clamp(lerp(prev.pitch, cur.pitch, lk) + talkNod, -0.62, 0.62);
       const dartX = clamp(-(cur.yaw - yaw) * 1.4, -0.75, 0.75) * (1 - lk);
       const dartY = clamp((cur.pitch - pitch) * 1.2, -0.5, 0.5) * (1 - lk);
       const blink = a.ch.isBlinking(globalTime) || (st.emotionChanged && lt < 0.09) || (d.blinkAt != null && lt >= d.blinkAt && lt < d.blinkAt + 0.12);
-      const ms = this._mouthState(id, beat, lt, frameIndex, d);
+      // Auto-upgrade stiff 'idle' gesture to animated 'talk' whenever this character is actively speaking!
+      const effGesture = isActorSpeaking && st.gesture === 'idle' ? 'talk' : st.gesture;
+      const effLean = (st.lean || 0) + (isActorSpeaking ? Math.sin(globalTime * 4.4 + actorSeed) * 0.045 : 0);
       a.ch.apply({
         t: globalTime,
-        gesture: st.gesture,
+        gesture: effGesture,
         gesturePrev: st.gesturePrev,
         gestureBlend: st.gestureBlend,
         walk: st.walk,
@@ -803,7 +922,7 @@ export class UniversalStage {
         animU: st.animU,
         hold: st.hold,
         skinHex: st.skin,
-        lean: st.lean,
+        lean: effLean,
       });
       if (a.ch.root.userData.yOffset) a.ch.root.position.y += a.ch.root.userData.yOffset;
     }
@@ -812,8 +931,8 @@ export class UniversalStage {
     this.sky.update(globalTime, camPos, dim * 0.7 - lightning * 0.6);
     for (const [type, w] of this.weathers) w.update(globalTime, camPos, type === ctx.weather ? ctx.weatherIntensity : 0);
 
-    // ── POV rig ──────────────────────────────────────
-    this._applyPov(i, lt, globalTime, camVel, walkPhase, walkAmp);
+    // ── POV rig (with speech-driven hand punctuation) ─
+    this._applyPov(i, lt, globalTime, camVel, walkPhase, walkAmp, mcSpeak);
 
     // ── FX: fades, flashes, eyelid blink ─────────────
     const fx = beat.fx || {};

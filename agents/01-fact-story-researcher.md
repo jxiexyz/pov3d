@@ -29,8 +29,9 @@ You are **Agent 1** in the **POV3D Studio** pipeline. Your job is to discover a 
    - **Escalation (`phase: "escalation"`):** Raise curiosity or physical stakes as Alex moves deeper into the scene or inspects something up close (phone alert, flashlight beam, watch check, approaching landmark).
    - **Twist / Reveal (`phase: "twist"`):** Deliver the real-world scientific/historical truth behind what's happening — clear, jaw-dropping, and immediately understandable.
    - **Payoff / Ending (`phase: "payoff"` or `"cliffhanger"`):** Land a sharp lingering realization, ironic punchline, or an optional A/B interactive question (`optionalChoiceEnding`) that invites comments.
-4. **3D POV Visual Thinking:**
+4. **3D POV Visual Thinking (Animate What Is Spoken — ZERO Static VO!):**
    - Everything must happen through **first-person eyes** (`Alex`). No third-person narrator floating in space.
+   - **NEVER write a passive beat where someone just stands still while VO explains a fact!** Every single beat's `action` and `visualFocus` MUST specify a **concrete, animatable 3D visual demonstration** of what is being spoken (e.g., two laser beams converging toward a 4cm offset mark, water level physically rising past a gauge, a map/diagram or prop rotating open, a companion walking over and pointing at a moving mechanism, Alex sweeping the flashlight onto a hidden detail, or checking his watch as time shifts).
    - Choose a vivid, visually layered real-world location (`setting.keyLandmarks`) so Agent 3 can build a rich 4-Layer Ligne Claire 3D environment instead of an empty room.
    - Keep cast focused: **Alex (POV MC)** + **1–2 memorable on-screen characters** (e.g., a guide, friend, scientist, guard, or local witness) with clear contrasting silhouettes & wardrobe cues.
 

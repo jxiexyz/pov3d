@@ -82,7 +82,8 @@ export function registerCustomScenes() {
     b.floor(10, 90, TEX.wetAsphalt(0x3a404e, [1, 1]), { z: -30, tile: 3.4, inkGroup: 'nw_road' });
     b.floor(6, 90, TEX.pavers(0xc4bcb0, [1, 1]), { x: -8, z: -30, y: 0.1, tile: 1.2, inkGroup: 'nw_walk' });
     // Layer 3: Custom hero warung + utility poles & power lines
-    b.add(buildWarungKopi(), -6.8, 0.1, -6.5, Math.PI / 2);
+    // Use b.prop('name', obj, x, y, z, ry) for ANY prop that should animate when VO talks about it via `beat.animate`!
+    b.prop('warung', buildWarungKopi(), -6.8, 0.1, -6.5, Math.PI / 2);
     const p1 = DETAIL.utilityPole({ h: 7.2, lamp: true, intensity: 1.9 });
     const p2 = DETAIL.utilityPole({ h: 7.2, lamp: true, intensity: 1.9, transformer: true });
     b.add(p1, -5.2, 0.1, 0, 0); b.add(p2, -5.2, 0.1, -15, 0);

@@ -77,8 +77,10 @@ export default {
 | `genre` | Overrides mood lighting, color grade, and caption style for this beat. |
 | `pov` | `'none'` (default) or any of the 14 POV hand modes (`references/04-cast-pov-camera.md`). Set `phoneAlert: true` on `phone_closeup` beats to show the red alert screen. |
 | `cam` | `{ from: { pos, look, fov?, roll? }, to: {...}, keys?: [{ t\|at, pos, look, fov?, roll?, ease? }], walk?: 'walk'\|'run', shake?: number, handheld?: number }`. |
-| `actors` | `{ [actorId]: { pos, path?: [[x,z],...], walk?: 'walk'\|'run'\|'sneak'\|'stumble', facing, look, gesture, emotion, pose, hold, lean, visible } }`. |
-| `captions` | `[{ start, end, who?: actorId\|'alex', text: 'Highlight *keywords* in yellow' }]` (times relative to beat start). |
+| `actors` | `{ [actorId]: { pos, path?: [[x,z],...], walk?: 'walk'\|'run'\|'sneak'\|'stumble', facing, look, gesture, emotion, pose, hold, lean, visible } }`. Note: speaking actors auto-upgrade `'idle'` → `'talk'` with conversational head nods! |
+| `animate` | **Animate what VO is talking about!** Deterministic array animating named `b.prop(name, obj)` scene props synced to beat progress `u (0..1)`: `[{ prop: 'laserL', from: { x: -4 }, to: { x: -0.04 }, start: 0.1, end: 0.7, ease: 'outCubic', wave?: { axis:'y', amp:0.06, freq:4 }, showAfter?: 0.5 }]`. Supports `x,y,z,rx,ry,rz,scale,scaleX,scaleY,scaleZ,visible,relative`. |
+| `onUpdate` | Optional pure deterministic callback `({ env, props, localTime, u, globalTime }) => { ... }` for complex custom visual demonstrations synced to VO. |
+| `captions` | `[{ start, end, who?: actorId\|'alex', text: 'Highlight *keywords* in yellow' }]` (times relative to beat start). When `who` is `'alex'` or omitted, Alex's POV hands & camera automatically add subtle conversational speech emphasis. |
 | `light` | `{ flicker?: [{ at, dur }], blackout?: [[u0, u1]], lightning?: [t], unstable?: number }`. |
 | `fx` | `{ blinkAt?: [t], wakeUp?: boolean, fadeIn?: dur, fadeOut?: dur, flash?: [{ at, color, dur }] }`. |
 | `transition` | `'fade' \| 'flash' \| 'whip'` (applied entering the beat). |
