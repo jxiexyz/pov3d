@@ -305,6 +305,63 @@ export function makeUnifiedSpeedOdometer(segments) {
   };
 }
 
+/**
+ * Registers a vehicle solid collider with the POV3D Full-Timeline Spatial Audit Harness.
+ * Automatically marks player cockpits as `cameraAllowedInside: true` and traffic vehicles as solid obstacles.
+ */
+export function registerVehicleCollider(builder, name, obj, opts = {}) {
+  if (!builder || typeof builder.collider !== 'function') return obj;
+  const isPlayer = opts.kind === 'player_vehicle' || Boolean(opts.isPlayer);
+  return builder.collider(name, obj, {
+    kind: isPlayer ? 'player_vehicle' : (opts.kind || 'traffic'),
+    cameraAllowedInside: isPlayer,
+    actorAllowedInside: opts.actorAllowedInside ?? (isPlayer ? ['*'] : []),
+    ignore: opts.ignore || [],
+    shrink: opts.shrink ?? [0.06, 0.06, 0.06],
+    allowTeleport: Boolean(opts.allowTeleport),
+    box: opts.box || null,
+  });
+}
+
+/**
+ * Generates physics-safe multi-keyframe lane-change & pull-away/overtake keys for `beat.animate`.
+ * Prevents diagonal straight-line shortcuts that cut through the player's hood or adjacent traffic!
+ *
+ * Phase 1 (0 -> splitT): Lateral lane change while maintaining safe Z clearance + realistic steering yaw.
+ * Phase 2 (splitT -> 1): Straighten wheel yaw -> 0 and travel cleanly down the target lane to `toZ`.
+ */
+export function buildLaneChangeKeys({
+  fromX,
+  toX,
+  fromZ,
+  midZ = null,
+  toZ,
+  splitT = 0.36,
+  fromRy = 0,
+  toRy = 0,
+  maxYaw = 0.20,
+  ease1 = 'inOutCubic',
+  ease2 = 'inQuad',
+}) {
+  const dirX = Math.sign(toX - fromX);
+  const steerYaw = dirX === 0 ? 0 : -dirX * Math.abs(maxYaw); // right turn (+X) while moving -Z => negative Y yaw
+  const zMid = midZ !== null ? midZ : fromZ + (toZ - fromZ) * Math.min(0.28, splitT * 0.65);
+  return [
+    { t: 0.0, x: fromX, z: fromZ, ry: fromRy },
+    { t: +(splitT * 0.52).toFixed(3), x: +(fromX + (toX - fromX) * 0.55).toFixed(3), z: +(fromZ + (zMid - fromZ) * 0.5).toFixed(3), ry: steerYaw, ease: 'inOutSine' },
+    { t: +splitT.toFixed(3), x: toX, z: zMid, ry: toRy, ease: ease1 },
+    { t: 1.0, x: toX, z: toZ, ry: toRy, ease: ease2 },
+  ];
+}
+
+/**
+ * Clamps a lead vehicle's Z coordinate in the player's lane so its rear bumper can NEVER
+ * mathematically penetrate the player vehicle's front bumper (`egoFrontZ`).
+ */
+export function clampSafeFollowZ(targetZ, egoFrontZ = -2.70, leadHalfLen = 2.27, minGap = 0.45) {
+  return Math.min(targetZ, egoFrontZ - leadHalfLen - minGap);
+}
+
 export const VEHICLE_KIT = {
   makeStudioCanvasTex,
   makeCarbonTex,
@@ -313,4 +370,7 @@ export const VEHICLE_KIT = {
   buildAlexSteeringHand,
   buildRacingBucketSeat,
   makeUnifiedSpeedOdometer,
+  registerVehicleCollider,
+  buildLaneChangeKeys,
+  clampSafeFollowZ,
 };

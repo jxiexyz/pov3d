@@ -611,12 +611,48 @@ export class UniversalStage {
         const dx = spec.relative ? bt.x : 0;
         const dy = spec.relative ? bt.y : 0;
         const dz = spec.relative ? bt.z : 0;
-        if (from.x !== undefined || to.x !== undefined) obj.position.x = dx + val('x', spec.relative ? 0 : bt.x);
-        if (from.y !== undefined || to.y !== undefined) obj.position.y = dy + val('y', spec.relative ? 0 : bt.y);
-        if (from.z !== undefined || to.z !== undefined) obj.position.z = dz + val('z', spec.relative ? 0 : bt.z);
-        if (from.rx !== undefined || to.rx !== undefined) obj.rotation.x = val('rx', bt.rx);
-        if (from.ry !== undefined || to.ry !== undefined) obj.rotation.y = val('ry', bt.ry);
-        if (from.rz !== undefined || to.rz !== undefined) obj.rotation.z = val('rz', bt.rz);
+        if (Array.isArray(spec.keys) && spec.keys.length >= 2) {
+          // Multi-keyframe deterministic piecewise trajectory (prevents lazy diagonal collision shortcuts!)
+          const ks = spec.keys;
+          let k0 = ks[0], k1 = ks[ks.length - 1];
+          for (let ki = 0; ki < ks.length - 1; ki++) {
+            const a = ks[ki], b = ks[ki + 1];
+            if (rawT <= (b.t ?? 1) || ki === ks.length - 2) {
+              k0 = a; k1 = b; break;
+            }
+          }
+          const t0 = k0.t ?? 0;
+          const t1 = k1.t ?? 1;
+          const segRaw = t1 > t0 ? clamp01((rawT - t0) / (t1 - t0)) : 1;
+          const segK = ease(k1.ease || spec.ease || 'inOutCubic', segRaw);
+          const kv = (propKey, def) => {
+            const a = k0[propKey] !== undefined ? k0[propKey] : def;
+            const b = k1[propKey] !== undefined ? k1[propKey] : a;
+            return lerp(a, b, segK);
+          };
+          const hasK = (propKey) => ks.some((kk) => kk[propKey] !== undefined);
+          if (hasK('x')) obj.position.x = dx + kv('x', spec.relative ? 0 : bt.x);
+          if (hasK('y')) obj.position.y = dy + kv('y', spec.relative ? 0 : bt.y);
+          if (hasK('z')) obj.position.z = dz + kv('z', spec.relative ? 0 : bt.z);
+          if (hasK('rx')) obj.rotation.x = kv('rx', bt.rx);
+          if (hasK('ry')) {
+            obj.rotation.y = kv('ry', bt.ry);
+          } else if (spec.autoYaw && hasK('x') && hasK('z')) {
+            const vx = (k1.x ?? k0.x ?? 0) - (k0.x ?? 0);
+            const vz = (k1.z ?? k0.z ?? 0) - (k0.z ?? 0);
+            if (vx * vx + vz * vz > 1e-4) {
+              obj.rotation.y = Math.atan2(-vx, -vz);
+            }
+          }
+          if (hasK('rz')) obj.rotation.z = kv('rz', bt.rz);
+        } else {
+          if (from.x !== undefined || to.x !== undefined) obj.position.x = dx + val('x', spec.relative ? 0 : bt.x);
+          if (from.y !== undefined || to.y !== undefined) obj.position.y = dy + val('y', spec.relative ? 0 : bt.y);
+          if (from.z !== undefined || to.z !== undefined) obj.position.z = dz + val('z', spec.relative ? 0 : bt.z);
+          if (from.rx !== undefined || to.rx !== undefined) obj.rotation.x = val('rx', bt.rx);
+          if (from.ry !== undefined || to.ry !== undefined) obj.rotation.y = val('ry', bt.ry);
+          if (from.rz !== undefined || to.rz !== undefined) obj.rotation.z = val('rz', bt.rz);
+        }
         if (from.scale !== undefined || to.scale !== undefined) {
           const sc = Math.max(0.0001, val('scale', bt.sx));
           obj.scale.set(sc, sc, sc);

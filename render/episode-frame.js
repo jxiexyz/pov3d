@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, createToonStage, ToonCaptionOverlayRenderer, PostPipeline, getAlexSpeaker } from '../src/index.js';
+import { clamp, createToonStage, ToonCaptionOverlayRenderer, PostPipeline, getAlexSpeaker, auditEpisodeTimeline } from '../src/index.js';
 
 const q = new URLSearchParams(location.search);
 const slug = q.get('episode') || 'buried-clay-pots';
@@ -166,6 +166,24 @@ window.__ready = (async () => {
       hud: stageState.hud ?? beat.hud ?? null,
       globalTime: t,
       speedLines: stageState.speedLines ?? beat.speedLines ?? 0,
+    });
+  };
+
+  window.__auditTimeline = (opts = {}) => {
+    if (is2D) {
+      return { ok: true, skipped: '2d-episode', framesAudited: 0, violationCount: 0, violations: [] };
+    }
+    return auditEpisodeTimeline({
+      stage,
+      scene,
+      camera,
+      episode,
+      frames,
+      fps,
+      step: opts.step ?? 1,
+      minPenetration: opts.minPenetration ?? 0.08,
+      maxFrameJump: opts.maxFrameJump ?? 5.8,
+      nearTeleportRadius: opts.nearTeleportRadius ?? 38.0,
     });
   };
 

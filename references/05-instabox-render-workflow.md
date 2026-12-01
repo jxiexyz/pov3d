@@ -34,7 +34,23 @@ instabox exec rea-video -- bash -c '
 '
 ```
 
-## 4. Mandatory Pass 1 — Stills QA + Determinism Gate (Instabox)
+## 4. Mandatory Pass 1 — Full-Timeline Spatial Physics Audit + Stills QA + Determinism Gate (Instabox)
+
+Every `stills` and `full` render (on Instabox AND Colab T4) **automatically executes the POV3D Full-Timeline 3D Spatial Collision & Physics Harness** (`src/core/spatial-audit.js`) across **ALL frames at 24fps (~0.7s)** BEFORE capturing a single image. You can also run it standalone in <2 seconds:
+
+```bash
+# Fast standalone full-timeline collision/ghosting/teleport check (~1s for 1,642 frames)
+bash make.sh <slug> audit <frames> 24
+```
+
+The harness **hard-fails (`exit 1`)** and writes `stills/spatial-audit.json` if ANY frame has:
+- `SOLID_COLLISION` or `SWEPT_TUNNELING_COLLISION` (solid props/vehicles overlapping or tunneling between frames)
+- `CAMERA_PENETRATION` (POV camera entering an external solid vehicle/wall/prop)
+- `LANE_GHOST_PASS` (a vehicle ahead crossing through the player car's lane without lateral clearance!)
+- `ACTOR_OVERLAP` or `ACTOR_SOLID_CLIP` (actors clipping each other or solid obstacles)
+- `MID_BEAT_TELEPORT` or `CROSS_BEAT_TELEPORT` (visible close-range pop-in / teleportation jumps)
+
+**NEVER** bypass this gate (`POV3D_SKIP_AUDIT=1` is forbidden for production). Fix the root trajectory/collider bug until it prints **`SPATIAL AUDIT OK (... 0 collisions / 0 ghost-passes / 0 teleports)`**!
 
 Always pass `--timeout 300` (default exec timeout is 60s, which is too short for Chromium SwiftShader):
 
@@ -46,9 +62,10 @@ instabox exec --timeout 300 rea-video -- bash -c \
 instabox pull rea-video /data/home/pov3d/stills/contact-sheet.png ./stills/contact-sheet.png
 ```
 
-Verify BOTH before proceeding to full MP4:
-1. Output prints **`DETERMINISM OK (bit-identical A/B + mid-after-last)`**.
-2. Visually inspect `stills/contact-sheet.png`: framing, fisheye depth, background detail, zero hand clipping, readable captions.
+Verify ALL THREE before proceeding to full MP4:
+1. Output prints **`SPATIAL AUDIT OK (... 0 collisions / 0 ghost-passes / 0 teleports)`**.
+2. Output prints **`DETERMINISM OK (bit-identical A/B + mid-after-last)`**.
+3. Visually inspect `stills/contact-sheet.png` + `stills/motion-check.png`: framing, fisheye depth, background detail, zero hand clipping, readable captions.
 
 ## 5. Pass 2 — Detached Full MP4 Render (`nohup`, Stream-Safe!)
 

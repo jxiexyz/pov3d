@@ -56,7 +56,29 @@ class EnvBuilder {
     this.animators = [];
     this.doors = {};
     this.props = {};
+    this.colliders = [];
     this.anchors = {};
+  }
+
+  /**
+   * Registers an explicit 3D solid collider for the POV3D Full-Timeline Spatial Audit Harness.
+   * kind: 'player_vehicle' | 'traffic' | 'solid' | 'interior_room' | 'obstacle'
+   */
+  collider(name, obj, opts = {}) {
+    const entry = {
+      name: name || obj?.name || `col_${this.colliders.length + 1}`,
+      obj,
+      kind: opts.kind || 'solid',
+      ignore: Array.isArray(opts.ignore) ? opts.ignore : [],
+      shrink: opts.shrink ?? [0.06, 0.06, 0.06],
+      cameraAllowedInside: Boolean(opts.cameraAllowedInside ?? (opts.kind === 'player_vehicle' || opts.kind === 'interior_room')),
+      actorAllowedInside: Array.isArray(opts.actorAllowedInside) ? opts.actorAllowedInside : [],
+      allowTeleport: Boolean(opts.allowTeleport),
+      box: opts.box || null,
+    };
+    if (obj) obj.userData._collider = entry;
+    this.colliders.push(entry);
+    return obj;
   }
 
   prop(name, obj, x = 0, y = 0, z = 0, ry = 0) {
@@ -202,6 +224,7 @@ class EnvBuilder {
       animators: this.animators,
       doors: this.doors,
       props: this.props,
+      colliders: this.colliders,
       anchors: this.anchors,
       ...extra,
     };

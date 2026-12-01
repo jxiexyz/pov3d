@@ -4,6 +4,7 @@ import { DETAIL } from '../../src/world/detail-kit.js';
 import { box as _rawBox, cyl as _rawCyl, sphere, plane, glowMat } from '../../src/world/props.js';
 import { toonMat } from '../../src/utils/toon-materials.js';
 import { makeRng } from '../../src/core/noise.js';
+import { registerVehicleCollider } from '../../src/world/vehicle-cockpit-kit.js';
 
 const INK_HEX = '#16151d';
 
@@ -1154,6 +1155,13 @@ export function registerCustomScenes() {
       streakMeshes.push({ mesh: m, z0: m.position.z });
     }
     b.group.add(streakGroup);
+
+    // Register explicit 3D solid colliders for the POV3D Full-Timeline Spatial Audit Harness!
+    registerVehicleCollider(b, 'cockpitRoot', cockpit.root, { kind: 'player_vehicle', actorAllowedInside: ['lukas'] });
+    registerVehicleCollider(b, 'truck1', truck1, { kind: 'traffic' });
+    registerVehicleCollider(b, 'truck2', truck2, { kind: 'traffic' });
+    registerVehicleCollider(b, 'hatchbackCar', hatchbackCar, { kind: 'traffic' });
+    registerVehicleCollider(b, 'polizeiCar', polizei.group, { kind: 'traffic', actorAllowedInside: ['officer_weber'] });
 
     b.props = {
       cockpitRoot: cockpit.root,

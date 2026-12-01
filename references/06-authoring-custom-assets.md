@@ -134,10 +134,16 @@ After every stills render (`stills/contact-sheet.png` AND `stills/motion-check.p
 
 ---
 
-## 5. Vehicle Interiors & High-Speed Treadmill Worlds (`src/world/vehicle-cockpit-kit.js`)
+## 5. Vehicle Interiors, High-Speed Treadmill Worlds & Zero-Collision Physics (`src/world/vehicle-cockpit-kit.js`)
 
-For any car, supercar, truck, train, or chase POV scene, ALWAYS import `VEHICLE_KIT` and study `episodes/autobahn-300-liability-trap/scene.js`:
-- `box()` and `cyl()` in `src/world/props.js` now natively support `{ x, y, z, rx, ry, rz }` so sub-parts never accidentally spawn at `x=0, z=0`.
+For any car, supercar, truck, train, or chase POV scene, ALWAYS import `VEHICLE_KIT` and study `episodes/autobahn-300-liability-trap/scene.js` + `episode.js`:
+- `box()` and `cyl()` in `src/world/props.js` natively support `{ x, y, z, rx, ry, rz }` so sub-parts never accidentally spawn at `x=0, z=0`.
 - Use **`buildAlexSteeringHand(-1/+1)`** for 5-finger articulated Alex MC hands gripping a steering rim (with canonical wristwatch + downward-sweeping bomber sleeves).
 - Use **`buildRacingBucketSeat(xCenter, zHip, { includeHarness: true })`** calibrated to `toon-character.js` `pose: 'sit'` (`hips.y = 0.48`, backrest strictly behind arm swing at `zHip + 0.27`).
 - Use **`makeUnifiedSpeedOdometer(segments)`** so every stationary world element (road UV, lamps, trees, AND hero overhead highway signs) moves at exact locked physical velocity `v(t)` with 100% bit-identical random-frame determinism!
+- **ZERO-COLLISION & ANTI-GHOSTING LAW (Code-Enforced Harness!):**
+  - Register every vehicle/solid obstacle via **`registerVehicleCollider(b, name, obj, { kind: 'player_vehicle'|'traffic', actorAllowedInside: [...] })`** (and note `src/core/spatial-audit.js` also auto-discovers unregistered solid props in `b.props`!).
+  - **NEVER** use a lazy single-segment diagonal `{ from: { x: -0.3, z: -5 }, to: { x: 2.2, z: +28 } }` to clear a car in front of you — that makes the car phase straight through the player's hood & camera!
+  - ALWAYS use multi-keyframe **`beat.animate` `keys: [...]`** or **`VEHICLE_KIT.buildLaneChangeKeys({ fromX, toX, fromZ, midZ, toZ, splitT, maxYaw })`** so vehicles swerve cleanly into an adjacent lane FIRST and maintain continuous, non-teleporting physical trajectories across beats!
+  - Use **`clampSafeFollowZ(targetZ, egoFrontZ, leadHalfLen, minGap)`** to guarantee a lead vehicle's rear bumper can never penetrate your hood during hard braking.
+  - Keep inactive/off-duty traffic props `visible: false` in `fullPropState(...)` and keep active highway traffic continuous across beats (no front-of-camera cross-beat teleporting!).

@@ -77,7 +77,35 @@ try {
     return outPath;
   }
 
-  if (mode === 'stills') {
+  async function runSpatialAuditGate() {
+    if (process.env.POV3D_SKIP_AUDIT === '1') {
+      console.warn('WARNING: POV3D_SKIP_AUDIT=1 set — bypassing Spatial & Physics Audit Harness!');
+      return { ok: true, skipped: true };
+    }
+    const auditStep = Number(arg('audit-step', 1));
+    const report = await page.evaluate((step) => window.__auditTimeline({ step }), auditStep);
+    await mkdir('stills', { recursive: true });
+    await writeFile('stills/spatial-audit.json', JSON.stringify(report, null, 2));
+    if (report.ok) {
+      console.log(
+        `SPATIAL AUDIT OK (${report.framesAudited}/${report.totalFrames} frames in ${report.durationMs}ms, ${report.colliderCount} colliders, 0 collisions / 0 ghost-passes / 0 teleports)`
+      );
+      return report;
+    }
+    console.error(`\n=== SPATIAL & PHYSICS AUDIT FAILED (${report.violationCount} violation(s) across ${report.framesAudited} frames) ===`);
+    for (const v of report.violations) {
+      console.error(
+        `  [FAIL] ${v.type} | beat=${v.beatId} | f${v.startFrame}..f${v.endFrame} (${v.startTime}s..${v.endTime}s, ${v.frameCount}f) | ${v.pair}\n         ${v.detail}`
+      );
+    }
+    console.error('Saved full report to stills/spatial-audit.json. Fix ALL geometry/trajectory bugs before rendering!\n');
+    throw new Error(`SPATIAL_AUDIT_FAILED: ${report.violationCount} physics/collision violation(s)`);
+  }
+
+  if (mode === 'audit') {
+    await runSpatialAuditGate();
+  } else if (mode === 'stills') {
+    await runSpatialAuditGate();
     await mkdir('stills/determinism', { recursive: true });
     const seen = new Set();
     const sampleList = [];
@@ -204,6 +232,7 @@ try {
 
     console.log(`stills: ${captured.map((c) => c.f).join(',')} (contact sheet: stills/contact-sheet.png + stills/motion-check.png)`);
   } else if (mode === 'full') {
+    await runSpatialAuditGate();
     await mkdir('frames', { recursive: true });
     const nWorkers = Math.min(workersArg, total);
     const pool = [primary];
@@ -232,7 +261,7 @@ try {
       }
     }
   } else {
-    throw new Error('Expected stills or full');
+    throw new Error('Expected audit, stills, or full');
   }
 } finally {
   await primary.browser.close();

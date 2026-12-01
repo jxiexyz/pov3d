@@ -81,7 +81,7 @@ def verify_webgl(work_dir, env):
 def main():
     ap = argparse.ArgumentParser(description="POV3D Colab Tesla T4 Hardware WebGL Renderer")
     ap.add_argument("--episode", required=True)
-    ap.add_argument("--mode", default="full", choices=["stills", "full"])
+    ap.add_argument("--mode", default="full", choices=["audit", "stills", "full"])
     ap.add_argument("--frames", type=int, required=True)
     ap.add_argument("--fps", type=int, default=24)
     ap.add_argument("--size", default="1080x1920")
