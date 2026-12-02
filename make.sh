@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
 # POV3D — Ligne Claire + Convex Fisheye Render CLI
 # Usage:
+#   bash make.sh <episode-slug> story-audit
 #   bash make.sh <episode-slug> audit  [frames] [fps]
 #   bash make.sh <episode-slug> stills [frames] [fps] [WxH]
 #   bash make.sh <episode-slug> full   [frames] [fps] [WxH]
 set -euo pipefail
 cd "$(dirname "$0")"
 
-EPISODE="${1:?Usage: bash make.sh <episode-slug> [audit|stills|full] [frames] [fps] [WxH]}"
+EPISODE="${1:?Usage: bash make.sh <episode-slug> [story-audit|audit|stills|full] [frames] [fps] [WxH]}"
 MODE="${2:-stills}"
+
+if [ "$MODE" = "story-audit" ]; then
+  node render/validate-story.mjs --episode "$EPISODE"
+  exit $?
+fi
 FRAMES="${3:-}"
 FPS="${4:-24}"
 SIZE="${5:-720x1280}"

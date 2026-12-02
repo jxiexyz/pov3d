@@ -14,7 +14,7 @@
     "Confirm default video duration target (e.g. 30s / 45s / 60s) and resolution (540x960 preview vs 720x1280 / 1080x1920 final)."
   ],
   "defaults": {
-    "targetDurationSec": 45,
+    "targetDurationSec": 48,
     "fps": 24,
     "previewSize": "540x960",
     "finalSize": "1080x1920",
@@ -25,7 +25,8 @@
       "remoteDir": "/data/home/pov3d",
       "apiKeyEnv": "INSTABOX_API_KEY",
       "allowLocalRender": false
-    }
+    },
+    "maxDurationSec": 58
   },
   "agents": {
     "agent1_researcher": {
@@ -36,9 +37,15 @@
         "model": "",
         "apiKeyEnv": ""
       },
-      "tools": ["web_search", "read_url", "write_file"],
+      "tools": [
+        "web_search",
+        "read_url",
+        "write_file"
+      ],
       "reads": [],
-      "outputs": ["episodes/<slug>/01-story-brief.json"],
+      "outputs": [
+        "episodes/<slug>/01-story-brief.json"
+      ],
       "outputSchema": "agents/schemas/01-story-brief.schema.json"
     },
     "agent2_vo_director": {
@@ -60,8 +67,14 @@
           "intercom_or_narrator": ""
         }
       },
-      "tools": ["read_file", "write_file", "run_command"],
-      "reads": ["episodes/<slug>/01-story-brief.json"],
+      "tools": [
+        "read_file",
+        "write_file",
+        "run_command"
+      ],
+      "reads": [
+        "episodes/<slug>/01-story-brief.json"
+      ],
       "outputs": [
         "episodes/<slug>/02-vo-package.json",
         "episodes/<slug>/vo/schedule.json",
@@ -78,7 +91,13 @@
         "model": "",
         "apiKeyEnv": ""
       },
-      "tools": ["read_file", "write_file", "edit_file", "run_command", "view_image"],
+      "tools": [
+        "read_file",
+        "write_file",
+        "edit_file",
+        "run_command",
+        "view_image"
+      ],
       "reads": [
         "SKILL.md",
         "references/01-episode-schema.md",
