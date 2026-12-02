@@ -362,12 +362,159 @@ export function clampSafeFollowZ(targetZ, egoFrontZ = -2.70, leadHalfLen = 2.27,
   return Math.min(targetZ, egoFrontZ - leadHalfLen - minGap);
 }
 
+/**
+ * Full-length (0.85m) shoulder-anchored 5-finger Alex MC POV Reach Arm (zero floating severed stump!).
+ * Pair with `aimPovArmFromCamera(arm, camera, targetWorldPos, side)` inside `beat.onAfterCamera`
+ * while leaning the POV camera (Alex's body/eyes) within natural human reach (<= 0.82m) of the target!
+ */
+export function buildAlexReachArm(side = -1, opts = {}) {
+  const s = side;
+  const g = new THREE.Group();
+  g.userData.povLimb = true;
+  g.userData.noCollider = true;
+
+  const skinMat = opts.skinMat || toonMat(0xf2c6a0, { steps: 2 });
+  const sleeveMat = opts.sleeveMat || toonMat(0x262d42, { steps: 2 });
+  const cuffMat = opts.cuffMat || toonMat(0x181d2b, { steps: 2 });
+  const stripeOrange = opts.stripeOrange || toonMat(0xf97316, { steps: 1 });
+  const stripeCream = opts.stripeCream || toonMat(0xfef3c7, { steps: 1 });
+  const watchDialTex = opts.watchDialTex || makeWatchDialTex();
+  const tag = s < 0 ? 'RL' : 'RR';
+
+  // Sculpted 5-finger grabbing hand centered at origin (0,0,0), sleeve running cleanly along +Z back into Alex's shoulder!
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 12), skinMat);
+  palm.scale.set(0.95, 1.05, 1.15);
+  palm.position.set(0, 0, 0.015);
+  palm.userData.inkGroup = `reach_palm_${tag}`;
+  g.add(palm);
+
+  const wrist = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.04, 6, 12), skinMat);
+  wrist.rotation.x = Math.PI / 2;
+  wrist.position.set(0, -0.004, 0.058);
+  wrist.userData.inkGroup = `reach_palm_${tag}`;
+  g.add(wrist);
+
+  // 4 curled grasping fingers reaching forward (-Z) to grip levers/handles/doors
+  const fSpecs = [
+    { x: -s * 0.026, y:  0.016, l1: 0.030, l2: 0.024, r: 0.0095 },
+    { x: -s * 0.008, y:  0.020, l1: 0.033, l2: 0.026, r: 0.0098 },
+    { x:  s * 0.010, y:  0.016, l1: 0.030, l2: 0.024, r: 0.0092 },
+    { x:  s * 0.026, y:  0.008, l1: 0.024, l2: 0.020, r: 0.0082 },
+  ];
+  fSpecs.forEach((f, idx) => {
+    const p1 = new THREE.Mesh(new THREE.CapsuleGeometry(f.r, f.l1, 5, 10), skinMat);
+    p1.rotation.set(Math.PI / 2 - 0.35, 0, 0);
+    p1.position.set(f.x, f.y, -0.022);
+    p1.userData.inkGroup = `reach_f_${tag}_${idx}`;
+    const p2 = new THREE.Mesh(new THREE.CapsuleGeometry(f.r * 0.9, f.l2, 5, 10), skinMat);
+    p2.rotation.set(Math.PI / 2 - 1.10, 0, 0);
+    p2.position.set(f.x, f.y - 0.018, -0.046);
+    p2.userData.inkGroup = `reach_f_${tag}_${idx}`;
+    g.add(p1, p2);
+  });
+
+  // Opposing articulated thumb on inner side
+  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.034, 6, 10), skinMat);
+  thumb.rotation.set(Math.PI / 2 - 0.45, 0, -s * 0.55);
+  thumb.position.set(-s * 0.038, -0.008, -0.010);
+  thumb.userData.inkGroup = `reach_th_${tag}`;
+  g.add(thumb);
+
+  // Iconic Alex MC Sky-Blue Analog Wristwatch (left wrist, facing cleanly upward toward Alex's eyes!)
+  if (s < 0) {
+    const watchBlueMat = toonMat(0x38bdf8, { steps: 1 });
+    const strapMat = toonMat(0x1e293b, { steps: 2 });
+    const wg = new THREE.Group();
+    wg.position.set(0, 0.004, 0.072);
+    const strap = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.032, 0.026, 18), strapMat);
+    strap.rotation.x = Math.PI / 2;
+    strap.userData.inkGroup = 'reach_watch_strap';
+    wg.add(strap);
+    const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.026, 0.014, 20), watchBlueMat);
+    bezel.position.set(0, 0.026, 0);
+    bezel.userData.inkGroup = 'reach_watch_case';
+    wg.add(bezel);
+    const dial = new THREE.Mesh(
+      new THREE.CircleGeometry(0.020, 20),
+      new THREE.MeshBasicMaterial({ map: watchDialTex, toneMapped: false })
+    );
+    dial.rotation.x = -Math.PI / 2;
+    dial.position.set(0, 0.0335, 0);
+    dial.userData.noInk = true;
+    wg.add(dial);
+    g.add(wg);
+  }
+
+  // Ribbed Bomber Cuff + Full 0.88m Tapered Charcoal-Navy Sleeve running ALL THE WAY back into Alex's shoulder (+Z)!
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.044, 0.052, 16), cuffMat);
+  cuff.rotation.x = Math.PI / 2;
+  cuff.position.set(0, 0, 0.115);
+  cuff.userData.inkGroup = `reach_cuff_${tag}`;
+  g.add(cuff);
+
+  const cuffStripe = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.045, 0.014, 16), stripeCream);
+  cuffStripe.rotation.x = Math.PI / 2;
+  cuffStripe.position.set(0, 0, 0.146);
+  cuffStripe.userData.inkGroup = `reach_cuffs_${tag}`;
+  g.add(cuffStripe);
+
+  // Full anatomical forearm + upper-arm sleeve (0.88m long -> extends cleanly past bottom-left viewport edge to shoulder!)
+  const fullSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.078, 0.88, 16), sleeveMat);
+  fullSleeve.rotation.x = Math.PI / 2;
+  fullSleeve.position.set(0, 0, 0.59);
+  fullSleeve.userData.inkGroup = `reach_sleeve_${tag}`;
+  g.add(fullSleeve);
+
+  // Canonical amber-orange + cream bomber stripes along entire sleeve!
+  g.add(box(0.015, 0.012, 0.84, stripeOrange, { x: s * 0.046, y: 0.034, z: 0.58, inkGroup: `reach_so_${tag}` }));
+  g.add(box(0.011, 0.010, 0.84, stripeCream,  { x: s * 0.026, y: 0.046, z: 0.58, inkGroup: `reach_sc_${tag}` }));
+
+  return g;
+}
+
+/**
+ * Anchors a `buildAlexReachArm` directly from Alex's anatomical shoulder (derived from live `camera`)
+ * out to `targetWorldPos`, clamping within natural human reach so the sleeve NEVER appears severed/detached!
+ */
+export function aimPovArmFromCamera(armGroup, camera, targetWorldPos, side = -1, maxReach = 0.80) {
+  if (!armGroup || !camera) return;
+  camera.updateMatrixWorld(true);
+  const camPos = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld);
+  const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
+  const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion).normalize();
+  const camFwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+
+  // Alex's real anatomical shoulder relative to his eyes (camera)
+  const shoulder = camPos.clone()
+    .addScaledVector(camRight, side * 0.25)
+    .addScaledVector(camUp, -0.30)
+    .addScaledVector(camFwd, -0.08);
+
+  const tgt = Array.isArray(targetWorldPos)
+    ? new THREE.Vector3(targetWorldPos[0], targetWorldPos[1], targetWorldPos[2])
+    : targetWorldPos.clone();
+
+  // Clamp hand within physical arm length from shoulder
+  const delta = tgt.clone().sub(shoulder);
+  const dist = delta.length();
+  if (dist > maxReach) {
+    delta.multiplyScalar(maxReach / dist);
+  }
+  const handPos = shoulder.clone().add(delta);
+  armGroup.position.copy(handPos);
+  // Three.js Object3D.lookAt points local +Z toward target -> lookAt(shoulder) aims +Z sleeve straight into Alex's shoulder & -Z fingers toward the target!
+  armGroup.up.copy(camUp);
+  armGroup.lookAt(shoulder);
+}
+
 export const VEHICLE_KIT = {
   makeStudioCanvasTex,
   makeCarbonTex,
   makeQuiltedSeatTex,
   makeWatchDialTex,
   buildAlexSteeringHand,
+  buildAlexReachArm,
+  aimPovArmFromCamera,
   buildRacingBucketSeat,
   makeUnifiedSpeedOdometer,
   registerVehicleCollider,

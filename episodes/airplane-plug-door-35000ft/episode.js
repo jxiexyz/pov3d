@@ -10,6 +10,7 @@
 
 import { registerCustomScenes } from './scene.js';
 import { LIPSYNC } from './lipsync.js';
+import { aimPovArmFromCamera } from '../../src/world/vehicle-cockpit-kit.js';
 
 registerCustomScenes();
 
@@ -423,22 +424,29 @@ const beats = [
     },
     animate: fullPropState('normal', {
       galleyCart: { visible: true, from: { x: 0.64, z: -6.80 }, to: { x: 0.64, z: -6.80 } },
-      alexReachHand: {
-        visible: true,
-        keys: [
-          { t: 0.0,  x: -1.38, y: 0.94, z: -0.44, rx: 0.16, ry: 0.42, rz: -0.18 },
-          { t: 0.52, x: -1.60, y: 0.94, z: -0.86, rx: 0.08, ry: 0.52, rz: -0.22, ease: 'outCubic' },
-          { t: 1.0,  x: -1.50, y: 0.94, z: -0.72, rx: 0.12, ry: 0.46, rz: -0.18, ease: 'inOutSine' },
-        ],
-      },
+      alexReachHand: { visible: true },
     }),
+    onAfterCamera: ({ props, camera, u }) => {
+      const arm = props.alexReachHand;
+      if (!arm) return;
+      if (u > 0.70) { arm.visible = false; return; }
+      arm.visible = true;
+      // Alex's hand extends cleanly from his real leaning left shoulder toward the red EXIT handle!
+      const reach = Math.min(1, u / 0.45);
+      const tx = -1.54 + (-1.68 - -1.54) * reach;
+      const ty = 0.96 + (0.94 - 0.96) * reach;
+      const tz = -0.68 + (-0.90 - -0.68) * reach;
+      aimPovArmFromCamera(arm, camera, [tx, ty, tz], -1, 0.82);
+    },
     cam: {
       smooth: false,
       keys: [
-        { t: 0.0,  pos: [-1.22, 1.24, 0.25], look: [-1.72, 1.04, -0.93] },
-        { t: 0.48, pos: [-1.18, 1.24, 0.20], look: [-1.72, 1.04, -0.93], ease: 'outCubic' },
-        { t: 0.85, pos: [-1.14, 1.24, 0.22], look: [-0.52, 1.06, 0.18], ease: 'inOutCubic' },
-        { t: 1.0,  pos: [-1.14, 1.24, 0.22], look: [-0.52, 1.06, 0.18], ease: 'outSine' },
+        // Alex's eyes & body physically LEAN FORWARD out of Seat 14A to reach the red EXIT handle (within real arm reach!), then lean back toward panicked Chloe!
+        { t: 0.0,  pos: [-1.22, 1.18, -0.18], look: [-1.72, 1.00, -0.93] },
+        { t: 0.45, pos: [-1.24, 1.10, -0.36], look: [-1.72, 0.98, -0.93], ease: 'outCubic' },
+        { t: 0.65, pos: [-1.22, 1.16, -0.15], look: [-1.50, 1.02, -0.60], ease: 'inOutSine' },
+        { t: 0.88, pos: [-1.14, 1.24, 0.22],  look: [-0.52, 1.06, 0.18],  ease: 'inOutCubic' },
+        { t: 1.0,  pos: [-1.14, 1.24, 0.22],  look: [-0.52, 1.06, 0.18],  ease: 'outSine' },
       ],
       shake: 0.12,
       handheld: 0.16,
@@ -533,16 +541,7 @@ const beats = [
       marcus: { visible: true, pos: [0.62, -1.15], facing: -55, look: [-1.72, 1.04, -0.93], gesture: 'idle', emotion: 'smirk' },
     },
     animate: fullPropState('locked', {
-      alexReachHand: {
-        visible: true,
-        keys: [
-          { t: 0.0,  x: -1.44, y: 0.94, z: -0.58, rx: 0.14, ry: 0.44, rz: -0.18 },
-          { t: 0.25, x: -1.64, y: 0.93, z: -0.90, rx: 0.08, ry: 0.54, rz: -0.22, ease: 'outCubic' },
-          { t: 0.50, x: -1.58, y: 0.94, z: -0.86, rx: 0.10, ry: 0.50, rz: -0.14, ease: 'inOutSine' },
-          { t: 0.75, x: -1.63, y: 0.92, z: -0.89, rx: 0.08, ry: 0.54, rz: -0.20, ease: 'inOutSine' },
-          { t: 1.0,  x: -1.50, y: 0.94, z: -0.72, rx: 0.14, ry: 0.46, rz: -0.18, ease: 'outSine' },
-        ],
-      },
+      alexReachHand: { visible: true },
       // Lever barely twitches 4 deg against 20,000 lbs and snaps dead!
       doorLever: {
         keys: [
@@ -554,13 +553,24 @@ const beats = [
         ],
       },
     }),
+    onAfterCamera: ({ props, camera, u }) => {
+      const arm = props.alexReachHand;
+      if (!arm) return;
+      if (u > 0.90) { arm.visible = false; return; }
+      arm.visible = true;
+      // Alex's 5-finger hand stays anchored to his real leaning shoulder while physically tugging the red bar!
+      const tug = Math.sin(u * Math.PI * 4) * 0.025;
+      aimPovArmFromCamera(arm, camera, [-1.68 + tug, 0.94, -0.92 + tug * 0.5], -1, 0.82);
+    },
     cam: {
       smooth: false,
       keys: [
-        { t: 0.0,  pos: [-1.18, 1.22, 0.10], look: [-1.72, 1.04, -0.93] },
-        { t: 0.42, pos: [-1.16, 1.18, -0.10], look: [-1.74, 1.02, -0.93], ease: 'inOutCubic' },
-        { t: 0.78, pos: [-1.20, 1.22, 0.02], look: [-1.74, 1.04, -0.93], ease: 'inOutSine' },
-        { t: 1.0,  pos: [-1.18, 1.24, 0.12], look: [-1.74, 1.10, -0.98], ease: 'outSine' },
+        // Alex physically leans forward out of his seat right up to the door handle to pull with real body leverage!
+        { t: 0.0,  pos: [-1.22, 1.16, -0.22], look: [-1.72, 1.00, -0.93] },
+        { t: 0.25, pos: [-1.24, 1.08, -0.38], look: [-1.73, 0.98, -0.93], ease: 'outCubic' },
+        { t: 0.52, pos: [-1.18, 1.12, -0.30], look: [-1.73, 0.98, -0.93], ease: 'inOutSine' }, // Body pulls back with effort!
+        { t: 0.76, pos: [-1.22, 1.09, -0.35], look: [-1.73, 0.98, -0.93], ease: 'inOutSine' }, // Second hard tug!
+        { t: 1.0,  pos: [-1.18, 1.24, 0.12],  look: [-1.74, 1.10, -0.98], ease: 'outCubic' }, // Settles back in disbelief!
       ],
       shake: 0.24,
       handheld: 0.22,

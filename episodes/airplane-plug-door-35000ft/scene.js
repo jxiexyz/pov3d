@@ -7,7 +7,7 @@ import { makeRng } from '../../src/core/noise.js';
 import {
   makeStudioCanvasTex,
   makeWatchDialTex,
-  buildAlexSteeringHand,
+  buildAlexReachArm,
 } from '../../src/world/vehicle-cockpit-kit.js';
 import {
   makeAirlineFabricTex,
@@ -361,7 +361,7 @@ export function registerCustomScenes() {
     const creamStripe = toonMat(0xfef3c7, { steps: 1 });
     const watchDialTex = makeWatchDialTex();
 
-    const alexReachHand = buildAlexSteeringHand(-1, {
+    const alexReachHand = buildAlexReachArm(-1, {
       skinMat, sleeveMat, cuffMat, stripeOrange: stitchAmber, stripeCream: creamStripe, watchDialTex,
     });
     alexReachHand.position.set(-1.46, 1.00, -0.45);

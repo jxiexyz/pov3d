@@ -601,6 +601,66 @@ export function auditEpisodeTimeline({
       }
     }
 
+    // 9. Detached / Severed POV Limb Check (Anti-"Tangan Kepotong" Gate!)
+    // Any visible POV hand/arm prop must stay within human anatomical reach of the camera (eyes/body)
+    // AND its sleeve MUST extend off the viewport edge toward Alex's shoulder — NEVER floating detached mid-screen!
+    if (camera && env?.props) {
+      camera.updateMatrixWorld(true);
+      camera.updateProjectionMatrix();
+      for (const [pName, pObj] of Object.entries(env.props)) {
+        if (!pObj || !pObj.visible) continue;
+        if (pObj.userData?.povLimb === false) continue;
+        const isPovLimb = pObj.userData?.povLimb === true || /(^|_)alex.*(hand|arm)|reachhand|povhand/i.test(pName);
+        if (!isPovLimb) continue;
+        const limbBox = computeSolidWorldBox(pObj, { shrink: [0, 0, 0] });
+        if (!limbBox) continue;
+        const handPos = pObj.getWorldPosition(new THREE.Vector3());
+        const reachDist = handPos.distanceTo(camPos);
+        if (reachDist > 0.90) {
+          rawEvents.push({
+            type: 'DETACHED_POV_LIMB',
+            frame: f,
+            t,
+            beatId: beat.id,
+            pair: `camera <-> ${pName}`,
+            detail: `${pName} is ${reachDist.toFixed(2)}m from camera/eyes (> 0.90m max human arm reach) — lean/move the camera (Alex's body) forward!`,
+            severity: reachDist,
+          });
+          continue;
+        }
+        // Check if ALL 8 corners of the arm+hand box project inside the viewport (meaning a floating severed stump!)
+        let allInsideScreen = true;
+        const corners = [
+          [limbBox.min.x, limbBox.min.y, limbBox.min.z],
+          [limbBox.min.x, limbBox.min.y, limbBox.max.z],
+          [limbBox.min.x, limbBox.max.y, limbBox.min.z],
+          [limbBox.min.x, limbBox.max.y, limbBox.max.z],
+          [limbBox.max.x, limbBox.min.y, limbBox.min.z],
+          [limbBox.max.x, limbBox.min.y, limbBox.max.z],
+          [limbBox.max.x, limbBox.max.y, limbBox.min.z],
+          [limbBox.max.x, limbBox.max.y, limbBox.max.z],
+        ];
+        for (const [cx, cy, cz] of corners) {
+          const ndc = new THREE.Vector3(cx, cy, cz).project(camera);
+          if (ndc.z < -1 || ndc.z > 1 || Math.abs(ndc.x) >= 0.94 || Math.abs(ndc.y) >= 0.94) {
+            allInsideScreen = false;
+            break;
+          }
+        }
+        if (allInsideScreen) {
+          rawEvents.push({
+            type: 'DETACHED_POV_LIMB',
+            frame: f,
+            t,
+            beatId: beat.id,
+            pair: `camera <-> ${pName}`,
+            detail: `${pName} sleeve stump is 100% visible floating mid-screen (severed arm!) — anchor arm to Alex's shoulder & extend sleeve past frame edge!`,
+            severity: 1.0,
+          });
+        }
+      }
+    }
+
     prevEnvKey = envKey;
     prevBeatId = beat.id;
     prevCamPos = camPos;

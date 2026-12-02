@@ -679,7 +679,7 @@ export class UniversalStage {
       }
     }
     if (typeof beat.onUpdate === 'function') {
-      beat.onUpdate({ env, props, localTime: lt, u, globalTime });
+      beat.onUpdate({ env, props, camera: this.camera, localTime: lt, u, globalTime });
     }
   }
 
@@ -1011,6 +1011,11 @@ export class UniversalStage {
     const grade = { ...mood.grade, ...(beat.grade || {}) };
     if (trans === 'whip' && lt < transDur) grade.ca = (grade.ca || 0) + whip * 0.01;
     const rawBeatFish = beat.fisheye ?? this.fisheye;
+
+    if (typeof beat.onAfterCamera === 'function') {
+      this.camera.updateMatrixWorld(true);
+      beat.onAfterCamera({ env, props: env.props || {}, camera: this.camera, localTime: lt, u, globalTime: globalTime });
+    }
 
     return {
       usesGrade: true,
