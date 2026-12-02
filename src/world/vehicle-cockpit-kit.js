@@ -215,14 +215,14 @@ export function buildAlexSteeringHand(side, opts = {}) {
   cuffStripe.userData.inkGroup = `alex_cuffs_${tag}`;
   armPivot.add(cuffStripe);
 
-  const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.064, 0.36, 16), sleeveMat);
+  const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.072, 0.58, 16), sleeveMat);
   forearm.rotation.x = Math.PI / 2;
-  forearm.position.set(0, 0, 0.225);
+  forearm.position.set(0, 0, 0.335);
   forearm.userData.inkGroup = `alex_sleeve_${tag}`;
   armPivot.add(forearm);
 
-  armPivot.add(box(0.013, 0.011, 0.33, stripeOrange, { x: s * 0.034, y: 0.032, z: 0.22, inkGroup: `alex_so_${tag}` }));
-  armPivot.add(box(0.010, 0.009, 0.33, stripeCream, { x: s * 0.018, y: 0.042, z: 0.22, inkGroup: `alex_sc_${tag}` }));
+  armPivot.add(box(0.013, 0.011, 0.55, stripeOrange, { x: s * 0.034, y: 0.032, z: 0.33, inkGroup: `alex_so_${tag}` }));
+  armPivot.add(box(0.010, 0.009, 0.55, stripeCream, { x: s * 0.018, y: 0.042, z: 0.33, inkGroup: `alex_sc_${tag}` }));
   g.add(armPivot);
   return g;
 }
