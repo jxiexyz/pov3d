@@ -79,14 +79,15 @@ export function buildStudioHair(head, style, hairMat, R, look, O, id) {
   const hairInk = `${id}_hair`;
 
   // Wide-oval fitted base helmet covering crown, sides & back nape with zero bald gaps
+  // Tilted slightly backward (`tilt: -0.36`, `phiLen: 0.50*PI`) so the crown NEVER droops over eyebrows/eyes!
   const addBaseCrown = ({
-    phiLen = Math.PI * 0.62,
+    phiLen = Math.PI * 0.50,
     sx = 1.14,
     sy = 1.02,
     sz = 1.03,
-    tilt = -0.26,
-    yOff = 0.022,
-    zOff = -0.018,
+    tilt = -0.36,
+    yOff = 0.032,
+    zOff = -0.024,
   } = {}) => {
     const m = O(
       new THREE.SphereGeometry(R, 28, 20, 0, Math.PI * 2, 0, phiLen),
@@ -105,7 +106,7 @@ export function buildStudioHair(head, style, hairMat, R, look, O, id) {
   const addBackNape = (dropY = 0.14, scaleX = 1.12, scaleZ = 0.92) => {
     const back = O(new THREE.SphereGeometry(R * 0.94, 24, 18), hairMat, hairInk, 0.015);
     back.scale.set(scaleX, 0.92, scaleZ);
-    back.position.set(0, cy - R * dropY, -R * 0.22);
+    back.position.set(0, cy - R * dropY, -R * 0.24);
     head.add(back);
     return back;
   };
@@ -113,12 +114,12 @@ export function buildStudioHair(head, style, hairMat, R, look, O, id) {
   // Sculpted tousled top/crown volume tufts (gives organic comic outline from front/side/back)
   const addCrownTufts = (spread = 1.0, heightBoost = 0) => {
     const tufts = [
-      [0,          R * (0.72 + heightBoost), -0.02,       0.56, [1.22, 0.72, 1.08]],
-      [-R * 0.56 * spread, R * 0.52,          0.00,       0.48, [1.05, 0.85, 1.00]],
-      [ R * 0.56 * spread, R * 0.52,          0.00,       0.48, [1.05, 0.85, 1.00]],
-      [-R * 0.78 * spread, R * 0.18,         -R * 0.12,   0.42, [0.92, 0.95, 1.05]],
-      [ R * 0.78 * spread, R * 0.18,         -R * 0.12,   0.42, [0.92, 0.95, 1.05]],
-      [0,          R * 0.36,                 -R * 0.62,   0.58, [1.14, 0.94, 0.88]],
+      [0,          R * (0.74 + heightBoost), -0.04,       0.56, [1.22, 0.72, 1.08]],
+      [-R * 0.58 * spread, R * 0.54,         -0.03,       0.48, [1.05, 0.85, 1.00]],
+      [ R * 0.58 * spread, R * 0.54,         -0.03,       0.48, [1.05, 0.85, 1.00]],
+      [-R * 0.82 * spread, R * 0.20,         -R * 0.16,   0.42, [0.92, 0.95, 1.05]],
+      [ R * 0.82 * spread, R * 0.20,         -R * 0.16,   0.42, [0.92, 0.95, 1.05]],
+      [0,          R * 0.36,                 -R * 0.64,   0.58, [1.14, 0.94, 0.88]],
     ];
     for (const [px, py, pz, pr, sc] of tufts) {
       const p = O(new THREE.SphereGeometry(R * pr, 16, 12), hairMat, hairInk, 0.014);
@@ -131,28 +132,21 @@ export function buildStudioHair(head, style, hairMat, R, look, O, id) {
   // Signature Male Reference Tousled Layered Bangs (cleanly ABOVE eyebrows so eyes & brows read 100% crisp!)
   const addMaleBangs = (lengthScale = 1.0) => {
     const specs = [
-      // Outer left temple lock framing ear
-      { x: -R * 0.96, y: cy + R * 0.44, z: R * 0.42, w: R * 0.32, len: R * 0.54 * lengthScale, rx: -0.08, ry: -0.68, rz: -0.14 },
-      // Mid-left sweeping bang
-      { x: -R * 0.54, y: cy + R * 0.78, z: R * 0.80, w: R * 0.44, len: R * 0.46 * lengthScale, rx: -0.32, ry: -0.34, rz: -0.18 },
-      // Center-left hero lock
-      { x: -R * 0.14, y: cy + R * 0.84, z: R * 0.90, w: R * 0.46, len: R * 0.48 * lengthScale, rx: -0.34, ry: -0.06, rz: -0.08 },
-      // Center-right sweeping lock (slight asymmetric notch like reference!)
-      { x:  R * 0.28, y: cy + R * 0.82, z: R * 0.86, w: R * 0.44, len: R * 0.44 * lengthScale, rx: -0.32, ry:  0.16, rz:  0.12 },
-      // Right temple lock
-      { x:  R * 0.66, y: cy + R * 0.72, z: R * 0.72, w: R * 0.38, len: R * 0.42 * lengthScale, rx: -0.28, ry:  0.42, rz:  0.22 },
-      // Outer right temple lock framing ear
-      { x:  R * 0.96, y: cy + R * 0.44, z: R * 0.42, w: R * 0.32, len: R * 0.54 * lengthScale, rx: -0.08, ry:  0.68, rz:  0.14 },
+      { x: -R * 0.96, y: cy + R * 0.44, z: R * 0.36, w: R * 0.30, len: R * 0.50 * lengthScale, rx: -0.08, ry: -0.70, rz: -0.14 },
+      { x: -R * 0.54, y: cy + R * 0.82, z: R * 0.76, w: R * 0.42, len: R * 0.42 * lengthScale, rx: -0.34, ry: -0.34, rz: -0.18 },
+      { x: -R * 0.14, y: cy + R * 0.88, z: R * 0.86, w: R * 0.44, len: R * 0.44 * lengthScale, rx: -0.36, ry: -0.06, rz: -0.08 },
+      { x:  R * 0.28, y: cy + R * 0.86, z: R * 0.82, w: R * 0.42, len: R * 0.40 * lengthScale, rx: -0.34, ry:  0.16, rz:  0.12 },
+      { x:  R * 0.66, y: cy + R * 0.76, z: R * 0.68, w: R * 0.36, len: R * 0.38 * lengthScale, rx: -0.30, ry:  0.42, rz:  0.22 },
+      { x:  R * 0.96, y: cy + R * 0.44, z: R * 0.36, w: R * 0.30, len: R * 0.50 * lengthScale, rx: -0.08, ry:  0.70, rz:  0.14 },
     ];
     for (const s of specs) {
-      const m = O(makeHairLockGeo(s.w, s.len, R * 0.15, R * 0.10), hairMat, hairInk, 0.008);
+      const m = O(makeHairLockGeo(s.w, s.len, R * 0.14, R * 0.09), hairMat, hairInk, 0.008);
       m.position.set(s.x, s.y, s.z);
       m.rotation.set(s.rx, s.ry, s.rz);
       head.add(m);
     }
-    // Cute tiny top cowlick tuft matching Male ref silhouette!
     const cowlick = O(makeHairLockGeo(R * 0.28, R * 0.36, R * 0.14, 0.02), hairMat, hairInk, 0.008);
-    cowlick.position.set(R * 0.06, cy + R * 0.96, R * 0.12);
+    cowlick.position.set(R * 0.06, cy + R * 0.96, R * 0.10);
     cowlick.rotation.set(0.55, 0.2, 2.75);
     head.add(cowlick);
   };
@@ -160,13 +154,13 @@ export function buildStudioHair(head, style, hairMat, R, look, O, id) {
   // Signature Female Reference Sweeping Side-Parted Bangs (cleanly framing forehead ABOVE brows!)
   const addFemaleSideBangs = () => {
     const specs = [
-      { x: -R * 0.72, y: cy + R * 0.74, z: R * 0.72, w: R * 0.44, len: R * 0.50, rx: -0.24, ry: -0.44, rz: -0.30 },
-      { x: -R * 0.24, y: cy + R * 0.85, z: R * 0.88, w: R * 0.52, len: R * 0.42, rx: -0.32, ry: -0.12, rz: -0.40 },
-      { x:  R * 0.22, y: cy + R * 0.85, z: R * 0.88, w: R * 0.46, len: R * 0.38, rx: -0.32, ry:  0.12, rz:  0.38 },
-      { x:  R * 0.70, y: cy + R * 0.72, z: R * 0.74, w: R * 0.44, len: R * 0.52, rx: -0.22, ry:  0.46, rz:  0.28 },
+      { x: -R * 0.74, y: cy + R * 0.78, z: R * 0.68, w: R * 0.42, len: R * 0.46, rx: -0.26, ry: -0.44, rz: -0.30 },
+      { x: -R * 0.24, y: cy + R * 0.89, z: R * 0.84, w: R * 0.50, len: R * 0.38, rx: -0.34, ry: -0.12, rz: -0.40 },
+      { x:  R * 0.22, y: cy + R * 0.89, z: R * 0.84, w: R * 0.44, len: R * 0.35, rx: -0.34, ry:  0.12, rz:  0.38 },
+      { x:  R * 0.72, y: cy + R * 0.76, z: R * 0.70, w: R * 0.42, len: R * 0.48, rx: -0.24, ry:  0.46, rz:  0.28 },
     ];
     for (const s of specs) {
-      const m = O(makeHairLockGeo(s.w, s.len, R * 0.15, R * 0.10), hairMat, hairInk, 0.008);
+      const m = O(makeHairLockGeo(s.w, s.len, R * 0.14, R * 0.09), hairMat, hairInk, 0.008);
       m.position.set(s.x, s.y, s.z);
       m.rotation.set(s.rx, s.ry, s.rz);
       head.add(m);
@@ -180,31 +174,30 @@ export function buildStudioHair(head, style, hairMat, R, look, O, id) {
       break;
 
     case 'buzz':
-      addBaseCrown({ phiLen: Math.PI * 0.54, sx: 1.10, sy: 0.98, sz: 0.97, tilt: -0.22, yOff: 0.008 });
+      addBaseCrown({ phiLen: Math.PI * 0.50, sx: 1.10, sy: 0.98, sz: 0.97, tilt: -0.32, yOff: 0.012 });
       break;
 
     case 'short':
     case 'messy_short':
-      addBaseCrown({ phiLen: Math.PI * 0.65, sx: 1.15, sy: 1.03, sz: 1.04, tilt: -0.24, yOff: 0.024 });
+      addBaseCrown({ phiLen: Math.PI * 0.52, sx: 1.15, sy: 1.03, sz: 1.04, tilt: -0.38, yOff: 0.032 });
       addBackNape(0.14, 1.13, 0.92);
       addCrownTufts(0.98, 0.04);
       addMaleBangs(1.0);
       break;
 
     case 'side_part': {
-      // Clean neat executive / suit hairstyle (polished swept side part)
-      addBaseCrown({ phiLen: Math.PI * 0.62, sx: 1.14, sy: 1.02, sz: 1.02, tilt: -0.24, yOff: 0.020 });
+      addBaseCrown({ phiLen: Math.PI * 0.50, sx: 1.14, sy: 1.02, sz: 1.02, tilt: -0.38, yOff: 0.030 });
       addBackNape(0.12, 1.10, 0.90);
       addCrownTufts(0.92, 0.02);
       const swept = [
-        { x: -R * 0.62, y: cy + R * 0.64, z: R * 0.74, w: R * 0.44, len: R * 0.46, rx: -0.24, ry: -0.38, rz: -0.42 },
-        { x: -R * 0.12, y: cy + R * 0.74, z: R * 0.90, w: R * 0.52, len: R * 0.48, rx: -0.28, ry: -0.08, rz: -0.46 },
-        { x:  R * 0.42, y: cy + R * 0.70, z: R * 0.82, w: R * 0.42, len: R * 0.42, rx: -0.26, ry:  0.26, rz: -0.28 },
-        { x: -R * 0.95, y: cy + R * 0.34, z: R * 0.36, w: R * 0.28, len: R * 0.50, rx: -0.08, ry: -0.72, rz: -0.10 },
-        { x:  R * 0.95, y: cy + R * 0.34, z: R * 0.36, w: R * 0.28, len: R * 0.50, rx: -0.08, ry:  0.72, rz:  0.10 },
+        { x: -R * 0.62, y: cy + R * 0.78, z: R * 0.72, w: R * 0.42, len: R * 0.40, rx: -0.28, ry: -0.38, rz: -0.44 },
+        { x: -R * 0.12, y: cy + R * 0.88, z: R * 0.86, w: R * 0.50, len: R * 0.40, rx: -0.32, ry: -0.08, rz: -0.48 },
+        { x:  R * 0.42, y: cy + R * 0.84, z: R * 0.80, w: R * 0.40, len: R * 0.36, rx: -0.30, ry:  0.26, rz: -0.30 },
+        { x: -R * 0.95, y: cy + R * 0.40, z: R * 0.34, w: R * 0.28, len: R * 0.46, rx: -0.08, ry: -0.72, rz: -0.10 },
+        { x:  R * 0.95, y: cy + R * 0.40, z: R * 0.34, w: R * 0.28, len: R * 0.46, rx: -0.08, ry:  0.72, rz:  0.10 },
       ];
       for (const s of swept) {
-        const m = O(makeHairLockGeo(s.w, s.len, R * 0.15, R * 0.10), hairMat, hairInk, 0.008);
+        const m = O(makeHairLockGeo(s.w, s.len, R * 0.14, R * 0.09), hairMat, hairInk, 0.008);
         m.position.set(s.x, s.y, s.z);
         m.rotation.set(s.rx, s.ry, s.rz);
         head.add(m);
@@ -213,7 +206,7 @@ export function buildStudioHair(head, style, hairMat, R, look, O, id) {
     }
 
     case 'spiky': {
-      addBaseCrown({ phiLen: Math.PI * 0.62, sx: 1.15, sy: 1.03, sz: 1.03, tilt: -0.22, yOff: 0.022 });
+      addBaseCrown({ phiLen: Math.PI * 0.50, sx: 1.15, sy: 1.03, sz: 1.03, tilt: -0.36, yOff: 0.030 });
       addBackNape(0.14, 1.12, 0.92);
       addCrownTufts(1.02, 0.06);
       for (let i = 0; i < 7; i++) {
@@ -223,30 +216,30 @@ export function buildStudioHair(head, style, hairMat, R, look, O, id) {
         sp.rotation.set(Math.PI + Math.cos(a) * 0.48, a, Math.sin(a) * 0.48);
         head.add(sp);
       }
-      addMaleBangs(1.06);
+      addMaleBangs(1.04);
       break;
     }
 
     case 'curly': {
-      addBaseCrown({ phiLen: Math.PI * 0.66, sx: 1.16, sy: 1.04, sz: 1.04, tilt: -0.24, yOff: 0.022 });
+      addBaseCrown({ phiLen: Math.PI * 0.52, sx: 1.16, sy: 1.04, sz: 1.04, tilt: -0.36, yOff: 0.030 });
       for (let i = 0; i < 16; i++) {
         const a = (i / 16) * Math.PI * 2;
         const ring = i % 2 ? 0.84 : 1.02;
         const s = O(new THREE.SphereGeometry(R * 0.36, 12, 10), hairMat, hairInk, 0.012);
-        s.position.set(Math.sin(a) * R * ring * 1.06, cy + R * (0.48 + (i % 3) * 0.15), Math.cos(a) * R * ring * 0.88 - 0.03);
+        s.position.set(Math.sin(a) * R * ring * 1.06, cy + R * (0.56 + (i % 3) * 0.15), Math.cos(a) * R * ring * 0.84 - 0.05);
         head.add(s);
       }
       const top = O(new THREE.SphereGeometry(R * 0.68, 16, 12), hairMat, hairInk, 0.014);
       top.scale.set(1.15, 0.86, 1.0);
-      top.position.set(0, cy + R * 0.78, -0.02);
+      top.position.set(0, cy + R * 0.80, -0.02);
       head.add(top);
       break;
     }
 
     case 'long':
     case 'long_wavy': {
-      // SIGNATURE FEMALE TURNAROUND: Smooth crown + sweeping bangs + flowing wavy shoulder-to-back curtain!
-      addBaseCrown({ phiLen: Math.PI * 0.64, sx: 1.15, sy: 1.04, sz: 1.05, tilt: -0.20, yOff: 0.028 });
+      // SIGNATURE FEMALE TURNAROUND: Clean forehead above brows + sweeping bangs + flowing wavy back curtain!
+      addBaseCrown({ phiLen: Math.PI * 0.52, sx: 1.15, sy: 1.04, sz: 1.05, tilt: -0.36, yOff: 0.034 });
       addCrownTufts(0.96, 0.04);
       addFemaleSideBangs();
 
@@ -286,7 +279,7 @@ export function buildStudioHair(head, style, hairMat, R, look, O, id) {
 
     case 'bob':
     case 'wolf_cut': {
-      addBaseCrown({ phiLen: Math.PI * 0.64, sx: 1.15, sy: 1.03, sz: 1.04, tilt: -0.22, yOff: 0.025 });
+      addBaseCrown({ phiLen: Math.PI * 0.52, sx: 1.15, sy: 1.03, sz: 1.04, tilt: -0.36, yOff: 0.032 });
       addCrownTufts(0.96, 0.03);
       if (style === 'wolf_cut') addMaleBangs(1.04);
       else addFemaleSideBangs();
@@ -313,7 +306,7 @@ export function buildStudioHair(head, style, hairMat, R, look, O, id) {
     case 'ponytail':
     case 'twintails':
     case 'bun': {
-      addBaseCrown({ phiLen: Math.PI * 0.64, sx: 1.14, sy: 1.02, sz: 1.03, tilt: -0.22, yOff: 0.024 });
+      addBaseCrown({ phiLen: Math.PI * 0.52, sx: 1.14, sy: 1.02, sz: 1.03, tilt: -0.36, yOff: 0.032 });
       addBackNape(0.14, 1.10, 0.92);
       addCrownTufts(0.94, 0.02);
       addFemaleSideBangs();

@@ -819,7 +819,7 @@ export function createLigneClairePOVRig(phoneTextures, opts = {}) {
         };
       }
       case 'swim_stroke': {
-        // Continuous underwater/surface swimming breaststroke sweep (wide zero-overlap separation!)
+        // Continuous underwater/surface swimming breaststroke sweep (wide crisp fisheye separation!)
         const ph = ctx.time * 4.4;
         const sweepL = Math.sin(ph);
         const pullL = Math.cos(ph);
@@ -828,19 +828,19 @@ export function createLigneClairePOVRig(phoneTextures, opts = {}) {
         return {
           L: {
             show: true,
-            at: screenToCam(-0.56 - sweepL * 0.14, -0.52 + pullL * 0.10, 0.44 + pullL * 0.08),
-            fingers: V(0.18 - sweepL * 0.24, 0.32 + pullL * 0.22, -0.92),
+            at: screenToCam(-0.72 - sweepL * 0.12, -0.56 + pullL * 0.08, 0.44 + pullL * 0.06),
+            fingers: V(-0.10 - sweepL * 0.22, 0.34 + pullL * 0.18, -0.92),
             back: V(-0.24, 0.86, 0.46),
-            fore: V(-0.54, -0.70, 0.48),
+            fore: V(-0.56, -0.68, 0.48),
             hand: HAND_POSES.open,
             prop: null,
           },
           R: {
             show: true,
-            at: screenToCam(0.56 + sweepR * 0.14, -0.52 + pullR * 0.10, 0.44 + pullR * 0.08),
-            fingers: V(-0.18 + sweepR * 0.24, 0.32 + pullR * 0.22, -0.92),
+            at: screenToCam(0.72 + sweepR * 0.12, -0.56 + pullR * 0.08, 0.44 + pullR * 0.06),
+            fingers: V(0.10 + sweepR * 0.22, 0.34 + pullR * 0.18, -0.92),
             back: V(0.24, 0.86, 0.46),
-            fore: V(0.54, -0.70, 0.48),
+            fore: V(0.56, -0.68, 0.48),
             hand: HAND_POSES.open,
             prop: null,
           },
@@ -854,19 +854,19 @@ export function createLigneClairePOVRig(phoneTextures, opts = {}) {
         return {
           L: {
             show: true,
-            at: screenToCam(-0.48, -0.24 + lY * 0.22, 0.38 - Math.max(0, lY) * 0.04),
-            fingers: V(0.16, 0.72, -0.66),
+            at: screenToCam(-0.56, -0.24 + lY * 0.22, 0.38 - Math.max(0, lY) * 0.04),
+            fingers: V(0.10, 0.72, -0.68),
             back: V(-0.24, 0.52, 0.82),
-            fore: V(-0.44, -0.80, 0.42),
+            fore: V(-0.46, -0.78, 0.42),
             hand: HAND_POSES.fist,
             prop: null,
           },
           R: {
             show: true,
-            at: screenToCam(0.48, -0.24 + rY * 0.22, 0.38 - Math.max(0, rY) * 0.04),
-            fingers: V(-0.16, 0.72, -0.66),
+            at: screenToCam(0.56, -0.24 + rY * 0.22, 0.38 - Math.max(0, rY) * 0.04),
+            fingers: V(-0.10, 0.72, -0.68),
             back: V(0.24, 0.52, 0.82),
-            fore: V(0.44, -0.80, 0.42),
+            fore: V(0.46, -0.78, 0.42),
             hand: HAND_POSES.fist,
             prop: null,
           },
@@ -879,19 +879,19 @@ export function createLigneClairePOVRig(phoneTextures, opts = {}) {
         return {
           L: {
             show: true,
-            at: screenToCam(-0.58 + strain, -0.02 + heave, 0.39),
-            fingers: V(0.12, 0.88, -0.45),
+            at: screenToCam(-0.72 + strain, -0.06 + heave, 0.40),
+            fingers: V(-0.08, 0.88, -0.46),
             back: V(-0.28, -0.35, 0.89),
-            fore: V(-0.48, -0.78, 0.42),
+            fore: V(-0.54, -0.74, 0.42),
             hand: HAND_POSES.open,
             prop: null,
           },
           R: {
             show: true,
-            at: screenToCam(0.58 - strain, -0.02 + heave, 0.39),
-            fingers: V(-0.12, 0.88, -0.45),
+            at: screenToCam(0.72 - strain, -0.06 + heave, 0.40),
+            fingers: V(0.08, 0.88, -0.46),
             back: V(0.28, -0.35, 0.89),
-            fore: V(0.48, -0.78, 0.42),
+            fore: V(0.54, -0.74, 0.42),
             hand: HAND_POSES.open,
             prop: null,
           },

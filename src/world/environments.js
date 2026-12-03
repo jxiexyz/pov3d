@@ -81,7 +81,7 @@ class EnvBuilder {
     return obj;
   }
 
-  prop(name, obj, x = 0, y = 0, z = 0, ry = 0) {
+  prop(name, obj, x, y, z, ry) {
     this.add(obj, x, y, z, ry);
     if (name) {
       obj.userData._baseTransform = {
@@ -101,9 +101,11 @@ class EnvBuilder {
     return obj;
   }
 
-  add(obj, x = 0, y = 0, z = 0, ry = 0) {
-    obj.position.set(x, y, z);
-    obj.rotation.y = ry;
+  add(obj, x, y, z, ry) {
+    if (x !== undefined || y !== undefined || z !== undefined) {
+      obj.position.set(x ?? 0, y ?? 0, z ?? 0);
+    }
+    if (ry !== undefined) obj.rotation.y = ry;
     this.group.add(obj);
     obj.traverse((o) => {
       if (o.userData?.practical) this.practicals.push(o.userData.practical);
