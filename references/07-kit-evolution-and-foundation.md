@@ -30,13 +30,13 @@ Always ground custom 3D source code in these exact engine measurements so actors
 - **Camera Near-Plane & Head Radius:** `near = 0.08m`; keep solid props at least **`0.22m`** from `camera.position` (except intentional close POV hands/props at `z ≈ -0.35..-0.55m`).
 - **Default Optical Look:** `fov: 124`, `post: { supersample: 2.05, inkSupersample: 2.50, fisheye: 1.44, ink: { width: 2.15 } }`.
 
-### Articulated Characters (`src/characters/toon-character.js`)
-- **Standing Adult Height:** total `~1.72m` (hips `y ≈ 0.88`, shoulders `y ≈ 1.38`, head center `y ≈ 1.56`, shoulder half-width `0.24m`).
+### Articulated Characters (`src/characters/toon-character.js` — Studio Character Kit v2)
+- **Standing Adult Height:** total `~1.72m` (hips `y = 0.78`, shoulders `y ≈ 1.18`, head center `y = 1.50`, shoulder half-width `~0.26m`, non-stickman ~3.8-head proportions).
 - **Seated Character (`pose: 'sit'`):**
-  - `hips.y = 0.48m` (put seat pan top strictly at **`y <= 0.39m`** so thighs/pelvis rest cleanly on top!).
-  - Thighs & knees extend forward along `facing` (`~0.42m` forward from hip center). Keep dashboards/desks at least **`0.55m`** forward of hip center!
+  - `hips.y = 0.48m` (put seat pan top strictly at **`y <= 0.39m`** so thighs/pelvis rest cleanly on top!; seated head center `y = 1.19m`).
+  - Thighs & knees extend forward along `facing` (`~0.38m` forward from hip center). Keep dashboards/desks at least **`0.55m`** forward of hip center!
   - Torso & swinging gesture arms extend up to **`0.25m` behind hip center** — ALWAYS place seat backrests at **`zHip + 0.27m`** with flush side bolsters (see `VEHICLE_KIT.buildRacingBucketSeat`).
-- **Minimum Actor-to-Actor Spacing:** `>= 0.55m` center-to-center (side-by-side car seats: `1.06m` apart, e.g. driver `x = -0.46`, passenger `x = +0.60`).
+- **Minimum Actor-to-Actor Spacing:** `>= 0.58m` center-to-center (side-by-side car seats: `1.06m` apart, e.g. driver `x = -0.46`, passenger `x = +0.60`).
 
 ### Architecture & Vehicles
 - **Doorways:** width `>= 1.00m`, height `>= 2.10m`.

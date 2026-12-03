@@ -34,37 +34,55 @@ Hidden by default (`defaultPov: 'none'`). Enable per beat only when the shot cal
 | `'panic_grip'` | Tense wide-spread panic hands at lower frame |
 | `'idle'` / `'front_stand'` | Neutral relaxed lower-frame POV hands |
 
-## 3. Articulated Characters (`cast[]` & `beat.actors[id]`)
+## 3. Articulated Characters — Studio Character Kit v2 (`cast[]` & `beat.actors[id]`)
 
-### Character Definition (`cast[]`)
+Upgraded non-stickman ~3.8-head Ligne Claire Webtoon proportions (`src/characters/toon-character.js`, `character-hair.js`, `character-wardrobe.js`, `character-hands.js`): wide-oval expressive head, sculpted rounded-trapezoid torso, thick sleeves, wide straight-cut trousers, chunky sneakers/dress shoes/boots, 1024×1024 HD expressions, and 5-pose stylized hands (`relaxed`, `open`, `point`, `fist`, `thumbs_up`).
+
+### Ready-to-Use Presets (`preset` or `createPresetCharacterDef`)
+- `'male_casual'` — tousled dark brown hair, navy crewneck w/ chest patch, charcoal trousers, black/white sneakers
+- `'female_casual'` — long wavy dark brown hair, twin white hairpins, pearl earrings, pendant necklace, coral-red square-neck blouse, charcoal trousers, white sneakers
+- `'male_suit'` — formal suit jacket + lapels + white dress shirt + necktie + side-part hair + oxford dress shoes
+- `'female_office'` — tailored blazer/blouse + trousers + earrings + necklace + dress shoes
+- `'casual_tee'` — short-sleeve crewneck t-shirt + jeans + sneakers
+- `'street_hoodie'` — wolf-cut hair + hoodie + straight pants + sneakers
+
+### Custom Character Definition (`cast[]`) — Mix & Match Any Outfit for the Story!
 ```js
 {
   id: 'maya',
   name: 'MAYA',
   speakerBg: '#ea580c',
+  preset: 'female_casual',  // Optional base preset; override any field in `look`!
   look: {
-    body: 'teen',         // 'adult' | 'teen' | 'kid' | 'tall' | 'chubby' | 'elder'
-    hair: 'bob',          // 'short' | 'bob' | 'long' | 'ponytail' | 'spiky' | 'curly' | 'bald' | 'hood'
-    hairColor: 0x231812,
-    skin: 0xf5cca6,
-    outfit: 'hoodie',     // 'hoodie' | 'jacket' | 'shirt' | 'suit' | 'dress' | 'uniform'
-    top: 0xea580c,
-    bottom: 0x2d3748,
-    shoes: 0x1e293b,
-    accessory: null,      // 'glasses' | 'mask' | 'scarf' | 'backpack' | 'cape'
-    eyeStyle: 'anime',
-    eyeColor: 0x3b2314,
+    gender: 'female',       // 'male' | 'female' (adjusts silhouette & default hair/top)
+    body: 'adult',          // 'adult' | 'teen' | 'kid' | 'tall' | 'chubby' | 'elder'
+    hair: 'long',           // 'short' | 'messy_short' | 'side_part' | 'long' | 'long_wavy' | 'bob' | 'wolf_cut' | 'ponytail' | 'twintails' | 'bun' | 'spiky' | 'curly' | 'buzz' | 'bald' | 'hood' | 'cap' | 'beanie' | 'guard_cap' | 'helmet'
+    hairColor: 0x3a261e,
+    skin: 0xfad2ad,
+    outfit: 'blouse',       // 'crewneck' | 'sweater' | 'blouse' | 'square_neck' | 'tshirt' | 'suit' | 'blazer' | 'shirt' | 'office' | 'hoodie' | 'jacket' | 'bomber' | 'uniform' | 'coat' | 'trench' | 'labcoat' | 'dress' | 'dress_long' | 'sport' | 'jersey' | 'robe' | 'armor'
+    top: 0xd94b43,
+    inner: 0xf8fafc,        // Shirt/tee color under suit/blazer/jacket/coat
+    tie: 0xb91c1c,          // Tie color (or `false` to omit; `bowtie: true` for bowtie)
+    emblem: null,           // 'flag' | 'stripe' | 'star' | 'badge' | { text: 'VIP' }
+    bottom: 0x242730,
+    bottomStyle: 'pants',   // 'pants' | 'jeans' | 'shorts' | 'skirt' | 'pleated_skirt'
+    shoes: 0xf1f5f9,
+    shoeStyle: 'sneakers',  // 'sneakers' | 'dress' | 'boots' | 'slippers'
+    accessories: ['hairpins', 'earrings', 'necklace'], // Also: 'glasses' | 'sunglasses' | 'watch' | 'lanyard' | 'badge' | 'scarf' | 'backpack' | 'cape' | 'mask'
+    eyeColor: 0x261a14,
+    nose: false,            // Clean minimalist reference look by default (`true` adds curved comic nose)
   },
-  pos: [-0.6, -4.0],      // [x, z] or [x, y, z]
-  facing: 'camera',       // 'camera' | degrees | [x, z] | actorId
+  pos: [-0.6, -4.0],        // [x, z] or [x, y, z]
+  facing: 'camera',         // 'camera' | degrees | [x, z] | actorId
 }
 ```
 
-### Valid Emotions (`emotion`) — 17 total
-`neutral`, `happy`, `laugh`, `sad`, `cry`, `angry`, `scared`, `surprised`, `smirk`, `love`, `sleepy`, `worried`, `determined`, `disgusted`, `creepy`, `blank`, `possessed`.
+### Valid Emotions (`emotion`) — 22 total
+`neutral`, `deadpan`, `bored`, `annoyed`, `happy`, `laugh`, `sad`, `cry`, `angry`, `scared`, `surprised`, `smirk`, `love`, `sleepy`, `worried`, `nervous`, `awkward`, `determined`, `disgusted`, `creepy`, `blank`, `possessed`.
 
-### Valid Gestures (`gesture`) — 23 total
-`idle`, `wave`, `point`, `point_up`, `cross_arms`, `hips`, `think`, `shrug`, `cheer`, `reach`, `reach_both`, `phone`, `phone_call`, `scared`, `facepalm`, `talk`, `clap`, `hold`, `stop`, `arms_up`, `bow_hands`, `dance`, `flashlight`.
+### Valid Gestures (`gesture`) — 26 total + Explicit Hand Poses (`handL` / `handR`)
+- Gestures: `idle`, `wave`, `point`, `point_up`, `thumbs_up`, `fist_pump`, `present`, `cross_arms`, `hips`, `think`, `shrug`, `cheer`, `reach`, `reach_both`, `phone`, `phone_call`, `scared`, `facepalm`, `talk`, `clap`, `hold`, `stop`, `arms_up`, `bow_hands`, `dance`, `flashlight`.
+- Optional per-beat hand pose override in `beat.actors[id]`: `handL` / `handR`: `'relaxed' | 'open' | 'point' | 'fist' | 'thumbs_up'`.
 
 ### Valid Poses & Held Props
 - `pose`: `'stand' | 'sit' | 'crouch' | 'lie'`

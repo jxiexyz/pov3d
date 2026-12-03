@@ -342,8 +342,8 @@ export class UniversalStage {
     const p = this._evalActorPosOnly(id, i, lt);
     const seg = this.actorTrack.get(id)[i];
     const pose = seg.d.pose ?? seg.start.pose;
-    const sc = (a.def.scale ?? 1) * ({ kid: 0.74, teen: 0.94, tall: 1.08, chubby: 0.98, elder: 0.95 }[a.def.look?.body] ?? 1);
-    const h = pose === 'sit' ? 1.15 : pose === 'crouch' ? 0.95 : pose === 'lie' ? 0.3 : 1.62;
+    const sc = (a.def.scale ?? 1) * ({ kid: 0.76, teen: 0.95, tall: 1.07, chubby: 0.98, elder: 0.95 }[a.def.look?.body] ?? 1);
+    const h = pose === 'sit' ? 1.19 : pose === 'crouch' ? 0.98 : pose === 'lie' ? 0.3 : 1.50;
     return [p[0], (p[1] || 0) + h * sc, p[2]];
   }
 
@@ -972,6 +972,8 @@ export class UniversalStage {
         hold: st.hold,
         skinHex: st.skin,
         lean: effLean,
+        handL: d.handL ?? null,
+        handR: d.handR ?? null,
       });
       if (a.ch.root.userData.yOffset) a.ch.root.position.y += a.ch.root.userData.yOffset;
     }

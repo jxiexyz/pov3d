@@ -32,16 +32,19 @@ export const ALEX_PROFILE = {
     accentRing: 0xf97316,
   },
   look: {
+    gender: 'male',
     body: 'teen',
     hair: 'short',
-    hairColor: 0x1c1a24,
+    hairColor: 0x261d19,
     skin: 0xf7c598,
     outfit: 'jacket',
     top: 0x262d42,
     inner: 0xf97316,
     bottom: 0x1e293b,
     shoes: 0x2563eb,
+    shoeStyle: 'sneakers',
     accent: 0xfef3c7,
+    accessories: ['watch'],
   },
 };
 
