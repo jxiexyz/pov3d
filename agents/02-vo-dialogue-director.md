@@ -66,3 +66,13 @@ Read `agents/pipeline.config.json` -> `agents.agent2_vo_director.tts`:
    node render/validate-story.mjs --episode <slug>
    ```
    Confirm **`STORY & RETENTION AUDIT OK`** (0 violations: `<= 58s` total, `<= 9.5s` max monologue, `<= 1.3s` trailing silence, 0 AI-slop clichés, 0 em-dashes, 0 caption bloat). If ANY violation fails, tighten the script/pauses immediately before Agent 3 builds 3D scenes!
+
+---
+
+## Mode B — Reactive Action-Survival Dialogue (for Continuous 1-Take Survival Episodes)
+
+When scripting an action-survival / interactive-choice episode:
+- **Ultra-Short Reactive Callouts (2–4 words per cue):** *"GRAB MY HAND!"*, *"PULL IT SHUT!"*, *"Is it holding?!"*, *"PUSH!"*, *"ANOTHER ONE'S COMING!"*, *"NOW! BOTH HANDS!"* — ZERO explanatory prose!
+- **Distinct Speaker Colors (`captionStyle: 'survival'`):** Assign each speaker a high-contrast `captionColor` (e.g. `#fde047` companion, `#ffffff` Alex/rescuer, `#c084fc` helicopter/radio voice) so viewers instantly track who is shouting with zero bulky speaker boxes.
+- **Breathing & Acoustic Pacing:** Leave crisp `0.4–1.2s` physical SFX pockets for underwater submersion (low-pass muffled audio + heartbeat), heavy metallic impacts, and surface-breach gasps so the action breathes cinematically.
+

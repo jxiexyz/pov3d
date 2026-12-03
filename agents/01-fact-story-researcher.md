@@ -65,6 +65,21 @@ node render/validate-story.mjs --episode <slug>
 ```
 Double-check:
 - [ ] `targetDurationSec` and sum of `beats[].approxSec` are **42–54s** (`<= 58s` hard cap).
-- [ ] Beat 1 opens with a **weird contradiction hook**, NOT a predictable warning.
-- [ ] A **late second twist / shocking exception** lands in the final 30% of beats.
+- [ ] Beat 1 opens with a **weird contradiction hook** (or in-medias-res crisis at `0.0s`), NOT a predictable warning or intro lecture.
+- [ ] A **late second twist / shocking exception** (or double-dilemma choice) lands in the final 30% of beats.
 - [ ] Every beat specifies a physical 3D action (`visualFocus`) + stereo `sfxCue` (zero static talking-head beats).
+
+---
+
+## Optional Format — Mode B: Continuous 1-Take Interactive Survival POV ("Non-Scene" Rollercoaster)
+
+When the user requests an **action-survival, disaster, escape, or interactive "Part 1 / Part 2 / What Would You Do?"** episode:
+- **Zero Exposition at `0.0s`:** Put context in top-left `locationStamp` (`MARLIN BEACH • 6:42 PM`) + `recapChoice` pill (`YOU CHOSE: THE HATCH`) and drop the viewer straight into physical crisis on frame 0.
+- **Escalating Micro-Crisis Curve (Flip Every 4–6s):**
+  1. `Crisis 1` (0–6s): Immediate physical sprint/entry + tactile POV action (grab hand, slam hatch, lock valve).
+  2. `False Relief` (6–11s): 1-second sigh of safety (*"It's holding!"*) immediately shattered!
+  3. `Bigger Crisis 2` (11–20s): Escalation + claustrophobic trap (rising water / jammed exit / underwater struggle + heartbeat).
+  4. `Seamless Escape` (20–28s): Continuous transition through occlusion (submerge → swim → surface breach into connected zone).
+  5. `Twist Crisis 3 + Double-Dilemma Climax` (28–41s): 360° head-turn reveals second threat + two competing rescue paths shouting from left & right!
+  6. `Interactive Cliffhanger` (`<= 1.0s` sharp freeze): `choiceUI` with `kicker` (`PART 3 • YOU DECIDE`), `optionA` vs `optionB`, `orLabel: 'OR'`, and `footer: 'Comment below ↓'`.
+

@@ -42,12 +42,20 @@ export class ToonCaptionOverlayRenderer {
     hud = null,
     globalTime = 0,
     speedLines = 0,
+    underwaterTint = 0,
+    waterRiseFrac = 0,
+    locationStamp = null,
+    recapChoice = null,
   } = {}) {
     const ctx = this.ctx;
     const W = this.width;
     const H = this.height;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, W, H);
+
+    if (underwaterTint > 0.01 || waterRiseFrac > 0.01) {
+      this._drawUnderwaterTint(clamp01(underwaterTint), clamp01(waterRiseFrac), globalTime);
+    }
 
     if (speedLines > 0.02) {
       this._drawSpeedLines(clamp01(speedLines), globalTime);
@@ -65,6 +73,8 @@ export class ToonCaptionOverlayRenderer {
     }
 
     if (hud) this._drawHud(hud, globalTime);
+    if (locationStamp) this._drawLocationStamp(locationStamp);
+    if (recapChoice) this._drawRecapChoice(recapChoice);
 
     if (blinkAmount > 0.005) {
       const b = clamp01(blinkAmount);
@@ -87,35 +97,44 @@ export class ToonCaptionOverlayRenderer {
       ctx.save();
       const fade = clamp01(choiceUI.alpha ?? 1);
       ctx.globalAlpha = fade;
-      ctx.fillStyle = 'rgba(22, 21, 29, 0.42)';
+      ctx.fillStyle = `rgba(16, 17, 24, ${choiceUI.backdropAlpha ?? 0.62})`;
       ctx.fillRect(0, 0, W, H);
 
       const cx = W * 0.5;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const titleRaw = choiceUI.title || 'What would you do?';
+
+      if (choiceUI.kicker) {
+        ctx.font = `800 ${Math.round(W * 0.032)}px "DejaVu Sans", Arial, sans-serif`;
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = '#16151d';
+        ctx.strokeText(String(choiceUI.kicker).toUpperCase(), cx, H * 0.285, W * 0.88);
+        ctx.fillStyle = '#fde047';
+        ctx.fillText(String(choiceUI.kicker).toUpperCase(), cx, H * 0.285, W * 0.88);
+      }
+
+      const titleRaw = choiceUI.title || 'WHAT WOULD\nYOU DO?';
       const titleLines = titleRaw.includes('\n') ? titleRaw.split('\n') : [titleRaw];
-      const titleFs = titleLines.length > 1 ? Math.round(W * 0.056) : Math.round(W * 0.066);
+      const titleFs = titleLines.length > 1 ? Math.round(W * 0.068) : Math.round(W * 0.066);
       ctx.font = `900 ${titleFs}px "DejaVu Sans", Arial, sans-serif`;
       ctx.lineJoin = 'round';
-      ctx.lineWidth = 9;
+      ctx.lineWidth = 10;
       ctx.strokeStyle = '#16151d';
-      const baseTitleY = titleLines.length > 1 ? H * 0.338 : H * 0.375;
+      const baseTitleY = choiceUI.kicker ? H * 0.342 : (titleLines.length > 1 ? H * 0.338 : H * 0.375);
       titleLines.forEach((ln, li) => {
-        const ty = baseTitleY + li * (titleFs * 1.24);
+        const ty = baseTitleY + li * (titleFs * 1.18);
         ctx.strokeText(ln, cx, ty, W * 0.90);
-        ctx.fillStyle = li === 0 && titleLines.length > 1 ? '#fde047' : '#fffbeb';
+        ctx.fillStyle = choiceUI.kicker ? '#ffffff' : (li === 0 && titleLines.length > 1 ? '#fde047' : '#fffbeb');
         ctx.fillText(ln, cx, ty, W * 0.90);
       });
 
       const drawOption = (opt, yPos, fillHex, accentHex) => {
         const bw = W * 0.86;
-        const bh = H * 0.082;
+        const bh = H * 0.078;
         const bx = cx - bw * 0.5;
         const by = yPos - bh * 0.5;
-        const r = 20;
+        const r = 18;
 
-        // Solid Ligne Claire comic offset shadow
         ctx.fillStyle = '#16151d';
         ctx.beginPath();
         ctx.roundRect(bx + 5, by + 6, bw, bh, r);
@@ -129,35 +148,55 @@ export class ToonCaptionOverlayRenderer {
         ctx.fill();
         ctx.stroke();
 
-        const badgeR = bh * 0.31;
-        const badgeX = bx + bh * 0.52;
-        ctx.fillStyle = '#fffbeb';
-        ctx.beginPath();
-        ctx.arc(badgeX, yPos, badgeR, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        const hasKey = Boolean(opt.key);
+        if (hasKey) {
+          const badgeR = bh * 0.31;
+          const badgeX = bx + bh * 0.52;
+          ctx.fillStyle = '#fffbeb';
+          ctx.beginPath();
+          ctx.arc(badgeX, yPos, badgeR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
 
-        ctx.fillStyle = accentHex;
-        ctx.font = `900 ${Math.round(bh * 0.42)}px "DejaVu Sans", Arial, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(opt.key, badgeX, yPos + 1);
+          ctx.fillStyle = accentHex;
+          ctx.font = `900 ${Math.round(bh * 0.42)}px "DejaVu Sans", Arial, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(opt.key, badgeX, yPos + 1);
 
-        ctx.fillStyle = '#ffffff';
-        ctx.textAlign = 'left';
-        ctx.font = `800 ${Math.round(W * 0.044)}px "DejaVu Sans", Arial, sans-serif`;
-        ctx.fillText(opt.label, badgeX + badgeR + 18, yPos + 1, bw - (badgeR * 2 + 64));
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'left';
+          ctx.font = `900 ${Math.round(W * 0.044)}px "DejaVu Sans", Arial, sans-serif`;
+          ctx.fillText(opt.label, badgeX + badgeR + 18, yPos + 1, bw - (badgeR * 2 + 64));
+        } else {
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'center';
+          ctx.font = `900 ${Math.round(W * 0.046)}px "DejaVu Sans", Arial, sans-serif`;
+          ctx.fillText(opt.label, cx, yPos + 1, bw - 36);
+        }
       };
 
-      if (choiceUI.optionA) drawOption(choiceUI.optionA, H * 0.478, choiceUI.colorA || '#ea580c', choiceUI.accentA || '#c2410c');
-      if (choiceUI.optionB) drawOption(choiceUI.optionB, H * 0.585, choiceUI.colorB || '#0d9488', choiceUI.accentB || '#0f766e');
+      const yA = choiceUI.orLabel ? H * 0.470 : H * 0.478;
+      const yB = choiceUI.orLabel ? H * 0.600 : H * 0.585;
+      if (choiceUI.optionA) drawOption(choiceUI.optionA, yA, choiceUI.colorA || '#2563eb', choiceUI.accentA || '#1d4ed8');
+      if (choiceUI.orLabel) {
+        ctx.textAlign = 'center';
+        ctx.font = `900 ${Math.round(W * 0.036)}px "DejaVu Sans", Arial, sans-serif`;
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = '#16151d';
+        ctx.strokeText(choiceUI.orLabel, cx, (yA + yB) * 0.5);
+        ctx.fillStyle = '#fde047';
+        ctx.fillText(choiceUI.orLabel, cx, (yA + yB) * 0.5);
+      }
+      if (choiceUI.optionB) drawOption(choiceUI.optionB, yB, choiceUI.colorB || '#dc2626', choiceUI.accentB || '#b91c1c');
       if (choiceUI.footer) {
+        ctx.textAlign = 'center';
         ctx.font = `800 ${Math.round(W * 0.036)}px "DejaVu Sans", Arial, sans-serif`;
         ctx.lineWidth = 7;
         ctx.strokeStyle = '#16151d';
-        ctx.strokeText(choiceUI.footer, cx, H * 0.665);
-        ctx.fillStyle = '#fde047';
-        ctx.fillText(choiceUI.footer, cx, H * 0.665);
+        ctx.strokeText(choiceUI.footer, cx, yB + H * 0.088);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(choiceUI.footer, cx, yB + H * 0.088);
       }
       ctx.restore();
     }
@@ -202,6 +241,10 @@ export class ToonCaptionOverlayRenderer {
     if (!caption) return;
     const raw = String(caption).trim();
     if (!raw) return;
+    if (captionStyle === 'survival' || captionStyle === 'color_clean') {
+      this._drawSurvivalCaption(raw, captionLocalTime, yFrac, highlight, speaker);
+      return;
+    }
     if (captionStyle && captionStyle !== 'clean') {
       this._drawStyledCaption(raw, { style: captionStyle, t: captionLocalTime, dur: captionDur, yFrac, highlight, speaker, globalTime });
       return;
@@ -654,6 +697,181 @@ export class ToonCaptionOverlayRenderer {
       ctx.moveTo(x0, y0);
       ctx.lineTo(x1, y1);
       ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Color-coded ultra-clean reactive dialogue subtitle (no heavy speaker pill box — exact FDDFG.mp4 style!).
+   * Uses speaker.captionColor or speaker.nameColor (defaulting to white for MC / yellow for companion).
+   */
+  _drawSurvivalCaption(raw, captionLocalTime, yFrac, highlight = '#fde047', speaker = null) {
+    const ctx = this.ctx;
+    const W = this.width;
+    const H = this.height;
+    ctx.save();
+    let fontSize = Math.max(26, Math.round(W * 0.056));
+    const maxTextW = W * 0.88;
+    const setFont = (fs) => { ctx.font = `900 ${fs}px "DejaVu Sans", "Liberation Sans", Arial, sans-serif`; };
+    setFont(fontSize);
+
+    const isAlex = speaker && (speaker.isMC || String(speaker.id || speaker.name || '').toLowerCase() === 'alex');
+    const baseCol = speaker
+      ? (speaker.captionColor || (isAlex ? '#ffffff' : (speaker.nameColor || '#fde047')))
+      : '#ffffff';
+    const tokens = this._tokens(raw, highlight, baseCol);
+    const lines = this._wrapTokens(tokens, maxTextW);
+    const spaceW = () => ctx.measureText(' ').width;
+    const measure = (arr) => arr.reduce((acc, tk, k) => acc + ctx.measureText(tk.word).width + (k ? spaceW() : 0), 0);
+    const widest = Math.max(...lines.map(measure));
+    if (widest > maxTextW) {
+      fontSize = Math.max(20, Math.floor(fontSize * (maxTextW / widest)));
+      setFont(fontSize);
+    }
+    const lineH = fontSize * 1.22;
+    const cy = H * yFrac - ((lines.length - 1) * lineH) * 0.5;
+    const fadeU = clamp01((Number.isFinite(captionLocalTime) ? captionLocalTime : 1.0) / 0.08);
+    ctx.globalAlpha = lerp(0.35, 1.0, easeOutCubic(fadeU));
+    ctx.translate(W * 0.5, cy);
+    ctx.scale(lerp(0.95, 1.0, easeOutBack(fadeU)), lerp(0.95, 1.0, easeOutBack(fadeU)));
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    const lw = Math.max(8, Math.round(fontSize * 0.25));
+    const sw = spaceW();
+    lines.forEach((line, li) => {
+      const totalW = measure(line);
+      let x = -totalW * 0.5;
+      const y = li * lineH;
+      for (const tok of line) {
+        const w = ctx.measureText(tok.word).width;
+        this._drawWordToken(tok, x, y, { drawOutline: true, lw });
+        x += w + sw;
+      }
+    });
+    ctx.restore();
+  }
+
+  /**
+   * Top-left crisp location + timestamp stamp (e.g. "MARLIN BEACH • 6:42 PM" / "Miami • Part 2").
+   */
+  _drawLocationStamp(stamp) {
+    const ctx = this.ctx;
+    const W = this.width;
+    const H = this.height;
+    const title = typeof stamp === 'string' ? stamp : (stamp.title || '');
+    const sub = typeof stamp === 'object' ? (stamp.sub || '') : '';
+    if (!title && !sub) return;
+    ctx.save();
+    const x = W * 0.048;
+    const y = H * 0.058;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.lineJoin = 'round';
+    const fs = Math.round(W * 0.036);
+    if (title) {
+      ctx.font = `900 ${fs}px "DejaVu Sans", Arial, sans-serif`;
+      ctx.lineWidth = Math.max(5, Math.round(fs * 0.22));
+      ctx.strokeStyle = '#16151d';
+      ctx.strokeText(title, x, y, W * 0.88);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(title, x, y, W * 0.88);
+    }
+    if (sub) {
+      const sfs = Math.round(W * 0.026);
+      ctx.font = `700 ${sfs}px "DejaVu Sans", Arial, sans-serif`;
+      ctx.lineWidth = Math.max(4, Math.round(sfs * 0.22));
+      ctx.strokeStyle = '#16151d';
+      ctx.strokeText(sub, x, y + fs * 1.24, W * 0.88);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText(sub, x, y + fs * 1.24, W * 0.88);
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Top-center series recap choice pill (e.g. "YOU CHOSE" / "THE HATCH").
+   */
+  _drawRecapChoice(recap) {
+    const ctx = this.ctx;
+    const W = this.width;
+    const H = this.height;
+    const kicker = typeof recap === 'object' ? (recap.kicker || 'YOU CHOSE') : 'YOU CHOSE';
+    const label = typeof recap === 'string' ? recap : (recap.label || '');
+    if (!label) return;
+    const bg = (typeof recap === 'object' && recap.bg) || '#dc2626';
+    ctx.save();
+    const cx = W * 0.5;
+    const cy = H * 0.165;
+    const fs = Math.round(W * 0.044);
+    const kfs = Math.round(W * 0.024);
+    ctx.font = `900 ${fs}px "DejaVu Sans", Arial, sans-serif`;
+    const tw = ctx.measureText(label.toUpperCase()).width;
+    const pw = Math.min(W * 0.78, Math.max(W * 0.44, tw + fs * 1.6));
+    const ph = fs * 2.05;
+    const rx = cx - pw * 0.5;
+    const ry = cy - ph * 0.5;
+
+    ctx.fillStyle = '#16151d';
+    ctx.beginPath();
+    ctx.roundRect(rx + 4, ry + 5, pw, ph, 18);
+    ctx.fill();
+
+    ctx.fillStyle = bg;
+    ctx.strokeStyle = '#16151d';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.roundRect(rx, ry, pw, ph, 18);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fecaca';
+    ctx.font = `800 ${kfs}px "DejaVu Sans", Arial, sans-serif`;
+    ctx.fillText(kicker.toUpperCase(), cx, ry + ph * 0.28, pw - 24);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `900 ${fs}px "DejaVu Sans", Arial, sans-serif`;
+    ctx.fillText(label.toUpperCase(), cx, ry + ph * 0.68, pw - 28);
+    ctx.restore();
+  }
+
+  /**
+   * Translucent cel-shaded submersion / rising floodwater screen overlay.
+   */
+  _drawUnderwaterTint(underwaterTint, waterRiseFrac, globalTime) {
+    const ctx = this.ctx;
+    const W = this.width;
+    const H = this.height;
+    ctx.save();
+    if (waterRiseFrac > 0.01 && waterRiseFrac < 0.99) {
+      const yLine = H * (1 - waterRiseFrac);
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      ctx.lineTo(0, yLine);
+      for (let x = 0; x <= W; x += 24) {
+        const wave = Math.sin(x * 0.022 + globalTime * 6.5) * 9;
+        ctx.lineTo(x, yLine + wave);
+      }
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(26, 118, 124, 0.36)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(218, 250, 250, 0.85)';
+      ctx.lineWidth = 6;
+      ctx.stroke();
+    }
+    if (underwaterTint > 0.01) {
+      const a = 0.34 * underwaterTint;
+      ctx.fillStyle = `rgba(22, 108, 118, ${a.toFixed(3)})`;
+      ctx.fillRect(0, 0, W, H);
+      // Subtle deep-water edge vignette
+      const grad = ctx.createRadialGradient(W * 0.5, H * 0.35, W * 0.2, W * 0.5, H * 0.5, H * 0.82);
+      grad.addColorStop(0, 'rgba(140, 232, 236, 0.08)');
+      grad.addColorStop(1, `rgba(10, 48, 58, ${(0.42 * underwaterTint).toFixed(3)})`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
     }
     ctx.restore();
   }

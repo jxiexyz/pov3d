@@ -105,6 +105,7 @@ window.__ready = (async () => {
     let captionLocalTime = 1.0;
     let captionDur = 1.0;
     let captionWho = null;
+    let captionColor = null;
     if (Array.isArray(beat.captions)) {
       for (const cue of beat.captions) {
         const cs = cue.start ?? 0;
@@ -114,6 +115,7 @@ window.__ready = (async () => {
           captionLocalTime = Math.max(0, localTime - cs);
           captionDur = Math.max(0.05, ce - cs);
           captionWho = cue.who || null;
+          captionColor = cue.color || null;
           break;
         }
       }
@@ -143,29 +145,38 @@ window.__ready = (async () => {
         renderer.render(scene, camera);
       }
     }
+    const baseSpeaker = captionWho
+      ? ((episode.cast || []).find((c) => c.id === captionWho)
+        || (String(captionWho).toLowerCase() === 'alex' ? getAlexSpeaker() : { id: captionWho, name: String(captionWho).toUpperCase() }))
+      : null;
+    const resolvedSpeaker = captionColor
+      ? { ...(baseSpeaker || {}), captionColor }
+      : baseSpeaker;
+
     overlay.render({
       caption,
       captionLocalTime,
       captionDur,
       vignette: stageState.vignette ?? beat.vignette ?? 0.08,
-      yFrac: beat.captionY ?? 0.77,
+      yFrac: beat.captionY ?? episode.captionY ?? 0.77,
       flashAlpha,
       flashColor: beat.flashColor || '#ffffff',
       ageBadge: beat.ageBadge || null,
       blinkAmount: stageState.blinkAmount ?? beat.blinkAmount ?? 0,
       choiceUI: stageState.choiceUI ?? beat.choiceUI ?? null,
-      captionStyle: stageState.captionStyle ?? beat.captionStyle ?? 'clean',
+      captionStyle: stageState.captionStyle ?? beat.captionStyle ?? episode.captionStyle ?? 'clean',
       highlight: stageState.captionHighlight ?? '#fde047',
-      speaker: captionWho
-        ? ((episode.cast || []).find((c) => c.id === captionWho)
-          || (String(captionWho).toLowerCase() === 'alex' ? getAlexSpeaker() : null))
-        : null,
+      speaker: resolvedSpeaker,
       titleCard: beat.titleCard || null,
       beatLocalTime: localTime,
       beatDuration: beatDur,
       hud: stageState.hud ?? beat.hud ?? null,
       globalTime: t,
       speedLines: stageState.speedLines ?? beat.speedLines ?? 0,
+      underwaterTint: stageState.underwaterTint ?? 0,
+      waterRiseFrac: stageState.waterRiseFrac ?? 0,
+      locationStamp: stageState.locationStamp ?? beat.locationStamp ?? null,
+      recapChoice: stageState.recapChoice ?? beat.recapChoice ?? null,
     });
   };
 

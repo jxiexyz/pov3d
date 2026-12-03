@@ -15,6 +15,7 @@ import {
 import { createLigneClairePOVRig } from '../pov/pov-rig.js';
 import { getAlexPovConfig } from '../characters/alex-profile.js';
 import { outlinedMesh, toonMat } from '../utils/toon-materials.js';
+import { createSnellsWindowDome } from '../world/fx-kit.js';
 
 /**
  * UNIVERSAL LIGNE CLAIRE + CONVEX FISHEYE POV STAGE
@@ -125,6 +126,10 @@ export class UniversalStage {
       this.weathers.set(ctx.weather, w);
       scene.add(w.object);
     }
+
+    // ── Underwater Snell's window + rising bubbles (hidden unless beat.fx.underwater > 0) ──
+    this.underwaterDome = createSnellsWindowDome({ radius: 8.5, bubbleCount: 28 });
+    scene.add(this.underwaterDome.group);
 
     // ── Cast ─────────────────────────────────────────────
     this.actors = new Map();
@@ -982,15 +987,50 @@ export class UniversalStage {
     this.sky.update(globalTime, camPos, dim * 0.7 - lightning * 0.6);
     for (const [type, w] of this.weathers) w.update(globalTime, camPos, type === ctx.weather ? ctx.weatherIntensity : 0);
 
+    // ── FX: fades, flashes, eyelid blink, underwater submersion & seamless occlusion masks ──
+    const fx = beat.fx || {};
+    let uwAmt = 0;
+    let waterRiseFrac = 0;
+    if (typeof fx.underwater === 'number') {
+      uwAmt = clamp01(fx.underwater);
+    } else if (fx.underwater && typeof fx.underwater === 'object') {
+      const uw = fx.underwater;
+      uwAmt = clamp01(lerp(uw.from ?? 0, uw.to ?? 1, ease(uw.ease || 'inOutSine', u)));
+      if (uw.riseFrom != null || uw.riseTo != null) {
+        waterRiseFrac = clamp01(lerp(uw.riseFrom ?? 0, uw.riseTo ?? 1, ease(uw.ease || 'inOutSine', u)));
+      }
+    }
+    if (typeof fx.waterRise === 'number') waterRiseFrac = clamp01(fx.waterRise);
+    else if (fx.waterRise && typeof fx.waterRise === 'object') {
+      waterRiseFrac = clamp01(lerp(fx.waterRise.from ?? 0, fx.waterRise.to ?? 1, ease(fx.waterRise.ease || 'inOutSine', u)));
+    }
+
+    // Underwater Snell's window dome + dense teal underwater fog override
+    if (this.underwaterDome) {
+      const showDome = fx.underwaterDome === false ? 0 : uwAmt;
+      this.underwaterDome.update(globalTime, camPos, showDome);
+    }
+    if (uwAmt > 0.05) {
+      const uwCol = new THREE.Color(fx.underwaterColor ?? 0x1a6872);
+      if (!this.scene.fog) this.scene.fog = new THREE.Fog(uwCol, 2.5, 22);
+      this.scene.fog.color.lerp(uwCol, uwAmt);
+      this.scene.fog.near = lerp(this.scene.fog.near || 16, 1.8, uwAmt);
+      this.scene.fog.far = lerp(this.scene.fog.far || 70, 17.5, uwAmt);
+    }
+
     // ── POV rig (with speech-driven hand punctuation) ─
     this._applyPov(i, lt, globalTime, camVel, walkPhase, walkAmp, mcSpeak);
 
-    // ── FX: fades, flashes, eyelid blink ─────────────
-    const fx = beat.fx || {};
     let fade = 0;
     let fadeColor = fx.fadeColor ?? 0x000000;
     if (trans === 'fade' && lt < transDur) fade = Math.max(fade, 1 - EASE.inOutSine(lt / transDur));
     if (trans === 'flash' && lt < transDur) { fade = Math.max(fade, 1 - EASE.outCubic(lt / transDur)); fadeColor = 0xffffff; }
+    // Seamless Non-Scene Occlusion Transitions ('submerge' / 'breach' / 'mask') hide env swaps organically!
+    if ((trans === 'submerge' || trans === 'breach' || trans === 'mask') && lt < transDur) {
+      const k = 1 - EASE.outCubic(lt / transDur);
+      fade = Math.max(fade, k * (trans === 'breach' ? 0.65 : 0.88));
+      fadeColor = trans === 'breach' ? 0xcff7f9 : (trans === 'submerge' ? 0x165e68 : (fx.maskColor ?? 0x12111a));
+    }
     if (fx.fadeIn && lt < fx.fadeIn) fade = Math.max(fade, 1 - EASE.inOutSine(lt / fx.fadeIn));
     if (fx.fadeOut && lt > dur - fx.fadeOut) fade = Math.max(fade, EASE.inOutSine((lt - (dur - fx.fadeOut)) / fx.fadeOut));
     for (const f of fx.flash || []) {
@@ -1032,11 +1072,19 @@ export class UniversalStage {
         ? {
             ...this.ink,
             ...(typeof beat.ink === 'object' ? beat.ink : {}),
-            exclude: this._inkExclude || (this._inkExclude = [this.sky.mesh, ...[...this.weathers.values()].map((w) => w.object)]),
+            exclude: this._inkExclude || (this._inkExclude = [
+              this.sky.mesh,
+              this.underwaterDome.group,
+              ...[...this.weathers.values()].map((w) => w.object),
+            ]),
           }
         : null,
       vignette: 0,
       blinkAmount,
+      underwaterTint: uwAmt,
+      waterRiseFrac,
+      locationStamp: beat.locationStamp !== undefined ? beat.locationStamp : (this.ep.locationStamp || null),
+      recapChoice: beat.recapChoice !== undefined ? beat.recapChoice : (this.ep.recapChoice || null),
       choiceUI: beat.choiceUI ?? null,
       captionStyle: beat.captionStyle || this.ep.captionStyle || mood.caption.style,
       captionHighlight: mood.caption.highlight,

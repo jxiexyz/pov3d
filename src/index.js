@@ -24,3 +24,4 @@ export { buildStudioTorso, buildOutfitDetails, buildStudioFootwear, buildStudioA
 export { ALEX_PROFILE, getAlexPovConfig, getAlexSpeaker, getAlexCharacterDef } from './characters/alex-profile.js';
 export { EASE, ease, evalVectorKeys, buildPath } from './core/timeline.js';
 export { AIRCRAFT_KIT, buildAirlineSeat, buildGalleyServiceCart, buildPressurizedPlugDoor, buildPressureForceArrows } from './world/aircraft-cabin-kit.js';
+export { FX_KIT, createTsunamiWave, createRisingWater, createWaterLeakJets, createSnellsWindowDome, createFloatingDebris } from './world/fx-kit.js';

@@ -57,6 +57,7 @@ You are **Agent 3** — the lead technical director & engineer of the **POV3D St
      3. **Expressive Character & Alex POV Acting:** Characters walk (`path`), turn their head/eyes to look at what they mention (`look`), point/react (`gesture: 'point' | 'talk' | 'scared' | 'reach' | 'shrug' | 'point_up'`), while Alex uses fitting POV modes (`flashlight` sweep, `point_warn`, `check_watch`, `phone_closeup`, `reach_hand`) synchronized to speech.
    - Lock beat start/end timestamps to `02-vo-package.json` `beatTimings` so captions, mouth movement, prop demonstrations, camera turns, and reveals hit on the exact frame.
    - Visually plant the `foreshadowingClue` from `01-story-brief.json` early, then frame & animate its reveal clearly on the payoff beat.
+   - **Continuous "Non-Scene" Immersion Techniques:** Prefer connected multi-zone worlds + 360° camera head-turns over jarring hard cuts; when swapping environments mid-action (e.g. interior → underwater → flooded city), mask the cut organically via `transition: 'submerge' | 'breach' | 'mask'` + `beat.fx.underwater` (auto Snell's Window caustics + rising bubbles + teal fog), use physical POV action modes (`swim_stroke`, `climb_ladder`, `push_overhead`, `turn_valve`, `grab_ledge`, `grab_hand`), import `FX_KIT` (`src/world/fx-kit.js`) for cel-shaded tsunami waves/rising water/leak jets/floating debris, and import `render/sfx_studio_lib.py` in `sfx/build_sfx.py` for underwater low-pass muffling, heartbeats, clangs, and helicopter rotors!
 
 ---
 

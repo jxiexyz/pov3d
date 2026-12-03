@@ -32,6 +32,12 @@ Hidden by default (`defaultPov: 'none'`). Enable per beat only when the shot cal
 | `'wave_intro'` | Friendly wave to a character / viewer |
 | `'knock_door'` | Right fist knocking forward |
 | `'panic_grip'` | Tense wide-spread panic hands at lower frame |
+| `'swim_stroke'` | Dual alternating breaststroke / underwater swimming sweep |
+| `'climb_ladder'` | Alternating vertical rung-by-rung climbing grip |
+| `'push_overhead'` | Both hands straining upward against heavy hatch / ceiling lid |
+| `'turn_valve'` | Both hands gripping & turning a circular wheel/hatch valve |
+| `'grab_ledge'` | Both hands planted firmly gripping a ledge, car roof, or boat edge |
+| `'grab_hand'` | Urgent right-hand forward/upward reach to grab a companion's hand or rescue ladder |
 | `'idle'` / `'front_stand'` | Neutral relaxed lower-frame POV hands |
 
 ## 3. Articulated Characters — Studio Character Kit v2 (`cast[]` & `beat.actors[id]`)

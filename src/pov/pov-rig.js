@@ -818,6 +818,160 @@ export function createLigneClairePOVRig(phoneTextures, opts = {}) {
           },
         };
       }
+      case 'swim_stroke': {
+        // Continuous underwater/surface swimming breaststroke sweep (inspired by FDDFG.mp4!)
+        const ph = ctx.time * 4.4;
+        const sweepL = Math.sin(ph);
+        const pullL = Math.cos(ph);
+        const sweepR = Math.sin(ph + 0.35);
+        const pullR = Math.cos(ph + 0.35);
+        return {
+          L: {
+            show: true,
+            at: screenToCam(-0.42 - sweepL * 0.16, -0.50 + pullL * 0.10, 0.42 + pullL * 0.08),
+            fingers: V(0.28 - sweepL * 0.28, 0.35 + pullL * 0.25, -0.88),
+            back: V(-0.22, 0.85, 0.48),
+            fore: V(-0.48, -0.72, 0.50),
+            hand: HAND_POSES.open,
+            prop: null,
+          },
+          R: {
+            show: true,
+            at: screenToCam(0.42 + sweepR * 0.16, -0.50 + pullR * 0.10, 0.42 + pullR * 0.08),
+            fingers: V(-0.28 + sweepR * 0.28, 0.35 + pullR * 0.25, -0.88),
+            back: V(0.22, 0.85, 0.48),
+            fore: V(0.48, -0.72, 0.50),
+            hand: HAND_POSES.open,
+            prop: null,
+          },
+        };
+      }
+      case 'climb_ladder': {
+        // Alternating vertical rung-by-rung climbing grip (ladder / escape hatch!)
+        const ph = ctx.time * 5.2;
+        const lY = Math.sin(ph);
+        const rY = -lY;
+        return {
+          L: {
+            show: true,
+            at: screenToCam(-0.42, -0.24 + lY * 0.22, 0.38 - Math.max(0, lY) * 0.04),
+            fingers: V(0.18, 0.72, -0.66),
+            back: V(-0.24, 0.52, 0.82),
+            fore: V(-0.38, -0.82, 0.42),
+            hand: HAND_POSES.fist,
+            prop: null,
+          },
+          R: {
+            show: true,
+            at: screenToCam(0.42, -0.24 + rY * 0.22, 0.38 - Math.max(0, rY) * 0.04),
+            fingers: V(-0.18, 0.72, -0.66),
+            back: V(0.24, 0.52, 0.82),
+            fore: V(0.38, -0.82, 0.42),
+            hand: HAND_POSES.fist,
+            prop: null,
+          },
+        };
+      }
+      case 'push_overhead': {
+        // Both hands straining upward against a heavy hatch / door / debris lid
+        const strain = Math.sin(ctx.time * 24) * 0.012;
+        const heave = Math.sin(ctx.time * 4.5) * 0.045;
+        return {
+          L: {
+            show: true,
+            at: screenToCam(-0.44 + strain, 0.04 + heave, 0.36),
+            fingers: V(0.22, 0.86, -0.45),
+            back: V(-0.28, -0.35, 0.89),
+            fore: V(-0.42, -0.80, 0.42),
+            hand: HAND_POSES.open,
+            prop: null,
+          },
+          R: {
+            show: true,
+            at: screenToCam(0.44 - strain, 0.04 + heave, 0.36),
+            fingers: V(-0.22, 0.86, -0.45),
+            back: V(0.28, -0.35, 0.89),
+            fore: V(0.42, -0.80, 0.42),
+            hand: HAND_POSES.open,
+            prop: null,
+          },
+        };
+      }
+      case 'turn_valve': {
+        // Both hands gripping & turning a circular wheel/hatch valve in front of camera
+        const ang = ctx.localTime * 3.8;
+        const rx = 0.24;
+        const ry = 0.16;
+        return {
+          L: {
+            show: true,
+            at: screenToCam(-0.04 + Math.cos(ang + Math.PI) * rx, -0.20 + Math.sin(ang + Math.PI) * ry, 0.37),
+            fingers: V(0.35, 0.62, -0.70),
+            back: V(-0.34, 0.46, 0.82),
+            fore: V(-0.48, -0.74, 0.46),
+            hand: HAND_POSES.fist,
+            prop: null,
+          },
+          R: {
+            show: true,
+            at: screenToCam(0.04 + Math.cos(ang) * rx, -0.20 + Math.sin(ang) * ry, 0.37),
+            fingers: V(-0.35, 0.62, -0.70),
+            back: V(0.34, 0.46, 0.82),
+            fore: V(0.48, -0.74, 0.46),
+            hand: HAND_POSES.fist,
+            prop: null,
+          },
+        };
+      }
+      case 'grab_ledge': {
+        // Both hands planted firmly gripping a ledge, car roof, or boat gunwale
+        const bob = Math.sin(ctx.time * 3.4) * 0.018;
+        return {
+          L: {
+            show: true,
+            at: screenToCam(-0.48, -0.58 + bob, 0.40),
+            fingers: V(0.18, 0.16, -0.97),
+            back: V(-0.18, 0.94, 0.28),
+            fore: V(-0.44, -0.76, 0.48),
+            hand: HAND_POSES.fist,
+            prop: null,
+          },
+          R: {
+            show: true,
+            at: screenToCam(0.48, -0.58 - bob, 0.40),
+            fingers: V(-0.18, 0.16, -0.97),
+            back: V(0.18, 0.94, 0.28),
+            fore: V(0.44, -0.76, 0.48),
+            hand: HAND_POSES.fist,
+            prop: null,
+          },
+        };
+      }
+      case 'grab_hand': {
+        // Urgent right-hand forward/upward reach to grab a companion's hand or rescue ladder
+        const reach = smooth(clamp01(ctx.u / 0.30));
+        const shake = Math.sin(ctx.time * 18) * 0.008;
+        return {
+          L: {
+            show: true,
+            at: screenToCam(-0.56, -0.68, 0.38),
+            fingers: V(0.28, 0.54, -0.79),
+            back: V(-0.28, 0.72, 0.63),
+            fore: V(-0.48, -0.74, 0.46),
+            hand: HAND_POSES.open,
+            prop: null,
+          },
+          R: {
+            show: true,
+            at: screenToCam(lerp(0.42, 0.16, reach) + shake, lerp(-0.52, -0.10, reach), lerp(0.38, 0.50, reach)),
+            fingers: V(-0.26, 0.52, -0.81),
+            back: V(0.38, 0.64, 0.66),
+            fore: V(0.42, -0.74, 0.52),
+            hand: HAND_POSES.open,
+            prop: null,
+          },
+        };
+      }
       default:
         return { L: { show: false }, R: { show: false } };
     }
