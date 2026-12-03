@@ -562,9 +562,9 @@ export function buildStudioAccessories({ head, chest, armL, headR, hs, W, look, 
   if (accSet.has('hairpins')) {
     const pinMat = toonMat(look.hairpinColor ?? 0xf8fafc, { steps: 1 });
     for (let i = 0; i < 2; i++) {
-      const pin = O(new THREE.BoxGeometry(0.068 * hs, 0.015 * hs, 0.012 * hs), pinMat, `${id}_hairpin_${i}`, 0.0035);
-      pin.position.set(headR * 0.80, cy + headR * (0.28 - i * 0.12), headR * 0.72);
-      pin.rotation.set(0.08, 0.72, -0.22);
+      const pin = O(new THREE.BoxGeometry(0.074 * hs, 0.017 * hs, 0.014 * hs), pinMat, `${id}_hairpin_${i}`, 0.004);
+      pin.position.set(headR * 0.86, cy + headR * (0.28 - i * 0.12), headR * 0.88);
+      pin.rotation.set(0.06, 0.62, -0.24);
       head.add(pin);
     }
   }

@@ -731,7 +731,7 @@ export class ToonCaptionOverlayRenderer {
     const lineH = fontSize * 1.22;
     const cy = H * yFrac - ((lines.length - 1) * lineH) * 0.5;
     const fadeU = clamp01((Number.isFinite(captionLocalTime) ? captionLocalTime : 1.0) / 0.08);
-    ctx.globalAlpha = lerp(0.35, 1.0, easeOutCubic(fadeU));
+    ctx.globalAlpha = lerp(0.85, 1.0, easeOutCubic(fadeU));
     ctx.translate(W * 0.5, cy);
     ctx.scale(lerp(0.95, 1.0, easeOutBack(fadeU)), lerp(0.95, 1.0, easeOutBack(fadeU)));
     ctx.textAlign = 'left';

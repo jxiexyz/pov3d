@@ -128,24 +128,24 @@ export function buildStudioHair(head, style, hairMat, R, look, O, id) {
     }
   };
 
-  // Signature Male Reference Tousled Layered Bangs (sweeping across upper forehead above eyes!)
+  // Signature Male Reference Tousled Layered Bangs (cleanly ABOVE eyebrows so eyes & brows read 100% crisp!)
   const addMaleBangs = (lengthScale = 1.0) => {
     const specs = [
       // Outer left temple lock framing ear
-      { x: -R * 0.95, y: cy + R * 0.36, z: R * 0.42, w: R * 0.34, len: R * 0.64 * lengthScale, rx: -0.10, ry: -0.68, rz: -0.16 },
+      { x: -R * 0.96, y: cy + R * 0.44, z: R * 0.42, w: R * 0.32, len: R * 0.54 * lengthScale, rx: -0.08, ry: -0.68, rz: -0.14 },
       // Mid-left sweeping bang
-      { x: -R * 0.54, y: cy + R * 0.66, z: R * 0.80, w: R * 0.44, len: R * 0.62 * lengthScale, rx: -0.26, ry: -0.34, rz: -0.18 },
+      { x: -R * 0.54, y: cy + R * 0.78, z: R * 0.80, w: R * 0.44, len: R * 0.46 * lengthScale, rx: -0.32, ry: -0.34, rz: -0.18 },
       // Center-left hero lock
-      { x: -R * 0.14, y: cy + R * 0.72, z: R * 0.92, w: R * 0.46, len: R * 0.66 * lengthScale, rx: -0.28, ry: -0.06, rz: -0.08 },
+      { x: -R * 0.14, y: cy + R * 0.84, z: R * 0.90, w: R * 0.46, len: R * 0.48 * lengthScale, rx: -0.34, ry: -0.06, rz: -0.08 },
       // Center-right sweeping lock (slight asymmetric notch like reference!)
-      { x:  R * 0.28, y: cy + R * 0.70, z: R * 0.88, w: R * 0.44, len: R * 0.58 * lengthScale, rx: -0.26, ry:  0.16, rz:  0.12 },
+      { x:  R * 0.28, y: cy + R * 0.82, z: R * 0.86, w: R * 0.44, len: R * 0.44 * lengthScale, rx: -0.32, ry:  0.16, rz:  0.12 },
       // Right temple lock
-      { x:  R * 0.66, y: cy + R * 0.60, z: R * 0.72, w: R * 0.40, len: R * 0.56 * lengthScale, rx: -0.22, ry:  0.42, rz:  0.22 },
+      { x:  R * 0.66, y: cy + R * 0.72, z: R * 0.72, w: R * 0.38, len: R * 0.42 * lengthScale, rx: -0.28, ry:  0.42, rz:  0.22 },
       // Outer right temple lock framing ear
-      { x:  R * 0.95, y: cy + R * 0.36, z: R * 0.42, w: R * 0.34, len: R * 0.64 * lengthScale, rx: -0.10, ry:  0.68, rz:  0.16 },
+      { x:  R * 0.96, y: cy + R * 0.44, z: R * 0.42, w: R * 0.32, len: R * 0.54 * lengthScale, rx: -0.08, ry:  0.68, rz:  0.14 },
     ];
     for (const s of specs) {
-      const m = O(makeHairLockGeo(s.w, s.len, R * 0.16, R * 0.11), hairMat, hairInk, 0.008);
+      const m = O(makeHairLockGeo(s.w, s.len, R * 0.15, R * 0.10), hairMat, hairInk, 0.008);
       m.position.set(s.x, s.y, s.z);
       m.rotation.set(s.rx, s.ry, s.rz);
       head.add(m);
@@ -157,18 +157,16 @@ export function buildStudioHair(head, style, hairMat, R, look, O, id) {
     head.add(cowlick);
   };
 
-  // Signature Female Reference Sweeping Side-Parted Bangs
+  // Signature Female Reference Sweeping Side-Parted Bangs (cleanly framing forehead ABOVE brows!)
   const addFemaleSideBangs = () => {
     const specs = [
-      // Broad smooth left-to-right sweeping forehead fringe
-      { x: -R * 0.68, y: cy + R * 0.64, z: R * 0.72, w: R * 0.46, len: R * 0.64, rx: -0.20, ry: -0.44, rz: -0.26 },
-      { x: -R * 0.24, y: cy + R * 0.74, z: R * 0.90, w: R * 0.52, len: R * 0.58, rx: -0.26, ry: -0.12, rz: -0.34 },
-      { x:  R * 0.20, y: cy + R * 0.74, z: R * 0.90, w: R * 0.46, len: R * 0.50, rx: -0.26, ry:  0.12, rz:  0.32 },
-      // Right temple sweep (clean canvas for the twin white hairpins!)
-      { x:  R * 0.66, y: cy + R * 0.62, z: R * 0.74, w: R * 0.46, len: R * 0.66, rx: -0.18, ry:  0.46, rz:  0.24 },
+      { x: -R * 0.72, y: cy + R * 0.74, z: R * 0.72, w: R * 0.44, len: R * 0.50, rx: -0.24, ry: -0.44, rz: -0.30 },
+      { x: -R * 0.24, y: cy + R * 0.85, z: R * 0.88, w: R * 0.52, len: R * 0.42, rx: -0.32, ry: -0.12, rz: -0.40 },
+      { x:  R * 0.22, y: cy + R * 0.85, z: R * 0.88, w: R * 0.46, len: R * 0.38, rx: -0.32, ry:  0.12, rz:  0.38 },
+      { x:  R * 0.70, y: cy + R * 0.72, z: R * 0.74, w: R * 0.44, len: R * 0.52, rx: -0.22, ry:  0.46, rz:  0.28 },
     ];
     for (const s of specs) {
-      const m = O(makeHairLockGeo(s.w, s.len, R * 0.16, R * 0.11), hairMat, hairInk, 0.008);
+      const m = O(makeHairLockGeo(s.w, s.len, R * 0.15, R * 0.10), hairMat, hairInk, 0.008);
       m.position.set(s.x, s.y, s.z);
       m.rotation.set(s.rx, s.ry, s.rz);
       head.add(m);

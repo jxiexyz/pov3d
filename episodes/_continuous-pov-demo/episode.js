@@ -63,29 +63,52 @@ function registerDemoSets() {
     });
   });
 
-  // SET B: Enclosed Storm Vault Interior with Pressurized Leak Jets & Rising Floodwater
+  // SET B: Enclosed Storm Vault Interior (6 solid FrontSide walls + overhead hatch + wooden ladder + pressurized leaks)
   registerEnvironment('demo_flood_vault', (b) => {
     const wallMat = toonMat(0x6e5f52, { steps: 2 });
-    const room = outlinedMesh(new THREE.BoxGeometry(3.4, 3.2, 3.4), wallMat, { outline: 0, inkGroup: 'vault_room' });
-    room.material.side = THREE.BackSide;
-    room.position.y = 1.6;
-    b.add(room);
+    const ceilMat = toonMat(0x52463c, { steps: 2 });
+    const floorMat = toonMat(0x4b4139, { steps: 2 });
+    const addWall = (w, h, d, x, y, z, mat, tag) => {
+      const m = outlinedMesh(new THREE.BoxGeometry(w, h, d), mat, { outline: 0.012, inkGroup: tag });
+      m.position.set(x, y, z);
+      b.add(m);
+    };
+    addWall(3.6, 0.2, 3.6, 0, -0.1, 0, floorMat, 'v_floor');
+    addWall(3.6, 0.2, 3.6, 0, 3.3, 0, ceilMat, 'v_ceil');
+    addWall(3.6, 3.4, 0.2, 0, 1.6, -1.7, wallMat, 'v_back');
+    addWall(3.6, 3.4, 0.2, 0, 1.6,  1.7, wallMat, 'v_front');
+    addWall(0.2, 3.4, 3.6, -1.7, 1.6, 0, wallMat, 'v_left');
+    addWall(0.2, 3.4, 3.6,  1.7, 1.6, 0, wallMat, 'v_right');
 
-    // Overhead round porthole + red lock wheel
-    const porthole = outlinedMesh(new THREE.TorusGeometry(0.36, 0.055, 10, 22), toonMat(0x1f2937, { steps: 2 }), { outline: 0.012, inkGroup: 'porthole' });
+    // Yellow steel escape ladder mounted on right wall
+    const ladMat = toonMat(0xd97706, { steps: 2 });
+    for (const lz of [-0.65, -0.15]) {
+      const rail = outlinedMesh(new THREE.CylinderGeometry(0.032, 0.032, 3.0, 10), ladMat, { outline: 0.008, inkGroup: 'v_lad' });
+      rail.position.set(1.42, 1.55, lz);
+      b.add(rail);
+    }
+    for (let r = 0; r < 7; r++) {
+      const rung = outlinedMesh(new THREE.CylinderGeometry(0.024, 0.024, 0.54, 10), ladMat, { outline: 0.006, inkGroup: `v_rung_${r}` });
+      rung.rotation.x = Math.PI * 0.5;
+      rung.position.set(1.42, 0.42 + r * 0.40, -0.40);
+      b.add(rung);
+    }
+
+    // Overhead round porthole + red lock wheel flush beneath ceiling
+    const porthole = outlinedMesh(new THREE.TorusGeometry(0.38, 0.058, 10, 22), toonMat(0x1f2937, { steps: 2 }), { outline: 0.012, inkGroup: 'porthole' });
     porthole.rotation.x = Math.PI * 0.5;
-    porthole.position.set(0, 3.12, -0.4);
+    porthole.position.set(0, 3.16, -0.4);
     b.add(porthole);
 
-    const glass = new THREE.Mesh(new THREE.CircleGeometry(0.34, 22), new THREE.MeshBasicMaterial({ color: 0x3b8e8f }));
+    const glass = new THREE.Mesh(new THREE.CircleGeometry(0.35, 22), new THREE.MeshBasicMaterial({ color: 0x3b8e8f }));
     glass.rotation.x = Math.PI * 0.5;
-    glass.position.set(0, 3.10, -0.4);
+    glass.position.set(0, 3.15, -0.4);
     glass.userData.noInk = true;
     b.add(glass);
 
-    const wheel = outlinedMesh(new THREE.TorusGeometry(0.26, 0.042, 10, 18), toonMat(0xdc2626, { steps: 2 }), { outline: 0.010, inkGroup: 'inner_wheel' });
+    const wheel = outlinedMesh(new THREE.TorusGeometry(0.26, 0.044, 10, 18), toonMat(0xdc2626, { steps: 2 }), { outline: 0.010, inkGroup: 'inner_wheel' });
     wheel.rotation.x = Math.PI * 0.5;
-    b.prop('innerWheel', wheel, -0.65, 3.06, -0.4, 0);
+    b.prop('innerWheel', wheel, -0.68, 3.10, -0.4, 0);
 
     const leaks = FX_KIT.createWaterLeakJets({ id: 'vault_leaks' });
     b.add(leaks.group);
@@ -128,23 +151,23 @@ function registerDemoSets() {
 
   // SET D: Flooded City Surface + Second Tsunami + Floating Car Roof
   registerEnvironment('demo_flooded_city', (b) => {
-    const ocean = FX_KIT.createRisingWater({ width: 160, depth: 160, opacity: 0.92, foamEdge: false });
+    const ocean = FX_KIT.createRisingWater({ width: 180, depth: 180, opacity: 0.92, foamEdge: false });
     b.add(ocean.group);
     b.animators.push((t) => ocean.update(t, 0));
 
     // Floating yellow car roof refuge in foreground
     const carRoof = outlinedMesh(new THREE.BoxGeometry(1.9, 0.52, 2.8), toonMat(0xfacc15, { steps: 2 }), { outline: 0.016, inkGroup: 'yellow_car' });
-    b.prop('carRoof', carRoof, 0, 0.16, -2.6, 0);
+    b.prop('carRoof', carRoof, 0, 0.16, -2.8, 0);
 
-    // Distant second tsunami wave behind on the left/back
-    const wave2 = FX_KIT.createTsunamiWave({ width: 130, height: 22, depth: 15, id: 'city_wave2' });
-    wave2.group.position.set(0, 0, -48);
+    // Distant second tsunami wave behind skyline on horizon
+    const wave2 = FX_KIT.createTsunamiWave({ width: 150, height: 22, depth: 14, id: 'city_wave2' });
+    wave2.group.position.set(0, 0, -68);
     b.add(wave2.group);
     b.animators.push((t) => wave2.update(t));
 
     // Flooded city skyline blocks around harbor
     const bldColors = [0x94a3b8, 0xfda4af, 0xbae6fd, 0xcbd5e1];
-    const coords = [[-16, -24, 9, 22], [-6, -28, 8, 18], [8, -26, 9, 24], [18, -22, 8, 20]];
+    const coords = [[-16, -26, 9, 22], [-6, -32, 8, 18], [9, -30, 9, 24], [19, -24, 8, 20]];
     coords.forEach(([x, z, w, h], idx) => {
       const bld = outlinedMesh(new THREE.BoxGeometry(w, h, 8), toonMat(bldColors[idx % bldColors.length], { steps: 2 }), { outline: 0.02, inkGroup: `city_bld_${idx}` });
       bld.position.set(x, h * 0.5 - 2, z);
@@ -152,7 +175,7 @@ function registerDemoSets() {
     });
 
     return b.finish({
-      defaults: { sky: 'golden', weather: 'none', fog: [28, 120] },
+      defaults: { sky: 'golden', weather: 'none', fog: [34, 150] },
       cam: { pos: [0, 1.35, 1.8], look: [0, 1.25, -5] },
     });
   });
@@ -255,14 +278,15 @@ const beats = [
     pov: 'grab_ledge',
     fx: { underwater: 0 },
     cam: {
+      smooth: false,
       keys: [
-        { t: 0.0, pos: [0, 1.28, -0.4], look: [0.45, 1.55, -2.6] },
-        { t: 0.5, pos: [0, 1.38, -0.9], look: [0.45, 1.58, -2.6] },
-        { t: 1.0, pos: [0, 1.38, -0.9], look: [0, 4.5, -42], ease: 'inOutCubic' },
+        { t: 0.0, pos: [0, 1.38, -0.35], look: [0.45, 1.65, -2.8] },
+        { t: 0.45, pos: [0, 1.48, -0.85], look: [0.35, 1.95, -5.5] },
+        { t: 1.0, pos: [0, 1.48, -0.85], look: [0, 3.4, -22], ease: 'inOutCubic' },
       ],
     },
     actors: {
-      sam: { visible: true, pos: [0.45, 0.42, -2.6], facing: 'camera', emotion: 'scared', gesture: 'point', look: [0, 4.5, -42] },
+      sam: { visible: true, pos: [0.45, 0.42, -2.8], facing: 'camera', emotion: 'scared', gesture: 'point', look: [0, 5.5, -55] },
     },
     captions: [
       { start: 0.2, end: 1.8, who: 'sam', text: 'ALEX! HERE!' },
@@ -272,13 +296,13 @@ const beats = [
   beat('b5_choice_card', 1.2, {
     world: { env: 'demo_flooded_city', sky: 'golden' },
     pov: 'none',
-    blur: 0.55,
+    blur: 0.45,
     cam: {
-      from: { pos: [0, 1.38, -0.9], look: [0, 4.5, -42] },
-      to: { pos: [0, 1.38, -0.9], look: [0, 4.5, -42] },
+      from: { pos: [0, 1.48, -0.85], look: [0, 3.4, -22] },
+      to: { pos: [0, 1.48, -0.85], look: [0, 3.4, -22] },
     },
     actors: {
-      sam: { visible: true, pos: [0.45, 0.42, -2.6], facing: 'camera', emotion: 'scared', gesture: 'point' },
+      sam: { visible: true, pos: [0.45, 0.42, -2.8], facing: 'camera', emotion: 'scared', gesture: 'point' },
     },
     choiceUI: {
       kicker: 'PART 3 • YOU DECIDE',
